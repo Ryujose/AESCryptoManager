@@ -22,4 +22,23 @@
     <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
   </PropertyGroup>
 
+  <!--
+    File metadata of every binary. SignPath Foundation requires all signed files to carry the project
+    name as product name and the same product version within a release (.signpath/artifact-configuration.xml
+    enforces it), so the commit hash is kept out of the product version.
+  -->
+  <PropertyGroup>
+    <!--
+      Not a release version: real versions come only from the Release workflow on GitHub Actions
+      (its version input or a vX.Y.Z tag, passed to eng/Build-Release.ps1 -Version). Every other build
+      is 0.0.0-dev, so it can't be mistaken for a release.
+    -->
+    <Version>0.0.0-dev</Version>
+    <Product>AESCryptoManager</Product>
+    <Company>Jose Luis Guerra Infante</Company>
+    <Authors>Jose Luis Guerra Infante</Authors>
+    <Copyright>Copyright © 2016-2026 Jose Luis Guerra Infante</Copyright>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
+  </PropertyGroup>
+
 </Project>

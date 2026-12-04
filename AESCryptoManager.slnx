@@ -16,6 +16,11 @@
   <Folder Name="/eng/">
     <File Path="eng/Build-Release.ps1" />
     <File Path="eng/Test-PublishedApp.ps1" />
+    <File Path="eng/Test-Signatures.ps1" />
+    <File Path="eng/Write-Checksums.ps1" />
+  </Folder>
+  <Folder Name="/.signpath/">
+    <File Path=".signpath/artifact-configuration.xml" />
   </Folder>
   <Folder Name="/.github/workflows/">
     <File Path=".github/workflows/ci.yml" />

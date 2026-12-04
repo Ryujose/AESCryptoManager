@@ -153,10 +153,7 @@ public sealed class AppLaunchTests
     [TestMethod]
     public async Task TheApp_StartsAndShowsItsWindow()
     {
-        string app = Path.Combine(
-            Metadata("ArtifactsPath"), "bin", "AESCryptoManager.App",
-            $"{Metadata("Configuration").ToLowerInvariant()}_{Metadata("AppRuntimeIdentifier")}",
-            "AESCryptoManager.App.exe");
+        string app = AppPath();
         Assert.IsTrue(File.Exists(app), $"Build the app first: {app}");
 
         using Process process = Process.Start(new ProcessStartInfo(app) { UseShellExecute = false })!;
@@ -185,6 +182,30 @@ public sealed class AppLaunchTests
             }
         }
     }
+
+    // SignPath Foundation only signs files whose metadata names the project, with one version per release.
+    [TestMethod]
+    public void TheAppsOwnFiles_CarryTheProductMetadata()
+    {
+        string folder = Path.GetDirectoryName(AppPath())!;
+        string[] files = ["AESCryptoManager.App.exe", "AESCryptoManager.App.dll", "AESCryptoManager.App.Core.dll", "AESCryptoManager.dll"];
+
+        FileVersionInfo[] infos = files.Select(file => FileVersionInfo.GetVersionInfo(Path.Combine(folder, file))).ToArray();
+
+        foreach (FileVersionInfo info in infos)
+        {
+            Assert.AreEqual("AESCryptoManager", info.ProductName, info.FileName);
+            Assert.AreEqual("Jose Luis Guerra Infante", info.CompanyName, info.FileName);
+        }
+
+        Assert.AreEqual(1, infos.Select(info => info.ProductVersion).Distinct().Count(), "All files share one product version.");
+    }
+
+    private static string AppPath() =>
+        Path.Combine(
+            Metadata("ArtifactsPath"), "bin", "AESCryptoManager.App",
+            $"{Metadata("Configuration").ToLowerInvariant()}_{Metadata("AppRuntimeIdentifier")}",
+            "AESCryptoManager.App.exe");
 
     private static string Metadata(string key) =>
         typeof(AppLaunchTests).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>().Single(a => a.Key == key).Value!;

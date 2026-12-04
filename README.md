@@ -94,14 +94,22 @@ The output goes to `artifacts/publish/AESCryptoManager.App/release_win-x64/`. St
 Encrypted files get the extension `.aesc`. The app needs the `net11.0-windows` library build, so don't set
 `EnableWindowsKeyStore=false` when building it.
 
+### Uninstalling the app
+
+The app installs nothing: to remove it, delete its folder. It keeps data in two places, which you can delete too:
+
+- its keys, in the registry under `HKEY_CURRENT_USER\Software\AESCryptoManager\App`. Anything encrypted with
+  a deleted key can never be decrypted again, unless you exported the key;
+- the Log page's default file, `%LOCALAPPDATA%\AESCryptoManager\notes.aesc`.
+
 ## Releases
 
-Pushing a version tag builds, tests and publishes a GitHub Release (`.github/workflows/release.yml`):
+Releases are made by GitHub Actions (`.github/workflows/release.yml`), which is also the only place a version comes from.
+Every other build is `0.0.0-dev`. To release:
 
-```
-git tag v2.0.0          # or v2.0.0-beta.1, which is published as a pre-release
-git push origin v2.0.0
-```
+- on GitHub: **Actions → Release → Run workflow** on `main`, and enter the version, for example `1.0.0`. The
+  workflow creates the tag `v1.0.0`. A version like `1.1.0-beta.1` is published as a pre-release;
+- or push a tag yourself: `git tag v1.0.0` then `git push origin v1.0.0`.
 
 Each release attaches:
 - the desktop app for x64 and ARM64 (unzip and run);
@@ -110,10 +118,30 @@ Each release attaches:
 - `SHA256SUMS.txt`.
 
 Before packaging, the published app is launched once to make sure it starts. The same steps run locally with
-`./eng/Build-Release.ps1 -Version 2.0.0`, which writes everything to `artifacts/release/`.
+`./eng/Build-Release.ps1 -Version 1.0.0`, which writes everything to `artifacts/release/`.
 
 Every push to `main` and every pull request also runs `.github/workflows/ci.yml`. It builds and tests
 everything, publishes the app, and launches the published app.
+
+## Code signing policy
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+**Status:** the application to SignPath Foundation is pending. Until it is approved, releases are unsigned;
+each release's notes say whether it is signed.
+
+What gets signed: only files built from this repository by the release workflow on GitHub Actions. That means
+`AESCryptoManager.App.exe`, `AESCryptoManager.App.dll`, `AESCryptoManager.App.Core.dll` and `AESCryptoManager.dll`
+in the app zips, and `AESCryptoManager.dll` in the Unity zip. Third-party files keep their own publishers'
+signatures. Every signing request is approved by hand.
+
+Team roles:
+
+- Committers and reviewers: [Ryujose](https://github.com/Ryujose)
+- Approvers: [Ryujose](https://github.com/Ryujose)
+
+Privacy policy: This program will not transfer any information to other networked systems unless specifically
+requested by the user or the person installing or operating it.
 
 ## License
 
