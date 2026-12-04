@@ -19,6 +19,7 @@ public sealed class LogViewModelTests
         _directory = new TempDirectory();
         _viewModel = new LogViewModel(
             new KeySession(new InMemoryKeyStore()),
+            new MemoryBufferViewModel(new InMemorySettingsStore()),
             new FakePlatform(),
             _directory.PathOf("logs", "notes.aesc"),
             () => new DateTime(2026, 12, 4, 9, 15, 0));

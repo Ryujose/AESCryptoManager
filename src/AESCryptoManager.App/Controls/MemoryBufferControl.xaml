@@ -1,0 +1,36 @@
+<UserControl x:Class="AESCryptoManager.App.Controls.MemoryBufferControl"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:AESCryptoManager.App.ViewModels">
+  <!-- The memory buffer shared by the Files, Batch and Log pages; the same view model on all three. -->
+  <Expander HorizontalAlignment="Stretch" HorizontalContentAlignment="Stretch"
+            Header="{x:Bind MemoryBuffer.Header, Mode=OneWay}"
+            AutomationProperties.Name="{x:Bind MemoryBuffer.Header, Mode=OneWay}">
+    <StackPanel Spacing="10">
+      <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                 Text="How much of a file is held in memory at once. Its 64 KB chunks are encrypted on all cores at the same time, so a bigger buffer can be faster on a fast disk; memory use stays at about twice the buffer, even for files far bigger than your memory. Encrypted files are identical with any setting. 1 KB = 1024 bytes." />
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <ComboBox Header="Preset" MinWidth="180" PlaceholderText="Custom size"
+                  ItemsSource="{x:Bind MemoryBuffer.Presets, Mode=OneWay}"
+                  SelectedIndex="{x:Bind MemoryBuffer.SelectedPresetIndex, Mode=TwoWay}">
+          <ComboBox.ItemTemplate>
+            <DataTemplate x:DataType="vm:BufferPreset">
+              <TextBlock Text="{x:Bind Label}" />
+            </DataTemplate>
+          </ComboBox.ItemTemplate>
+        </ComboBox>
+        <NumberBox Header="Size" Width="150" Minimum="0" SmallChange="1" LargeChange="16" SpinButtonPlacementMode="Compact"
+                   Value="{x:Bind MemoryBuffer.Amount, Mode=TwoWay}" />
+        <ComboBox Header="Unit" MinWidth="100"
+                  ItemsSource="{x:Bind MemoryBuffer.Units, Mode=OneWay}"
+                  SelectedIndex="{x:Bind MemoryBuffer.UnitIndex, Mode=TwoWay}" />
+        <Button Content="Add to presets" VerticalAlignment="Bottom" Command="{x:Bind MemoryBuffer.AddPresetCommand, Mode=OneWay}" />
+        <Button Content="Remove preset" VerticalAlignment="Bottom" Command="{x:Bind MemoryBuffer.RemovePresetCommand, Mode=OneWay}" />
+      </StackPanel>
+      <TextBlock TextWrapping="Wrap" Text="{x:Bind MemoryBuffer.Summary, Mode=OneWay}" />
+      <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
+                 Text="{x:Bind MemoryBuffer.ValidationMessage, Mode=OneWay}"
+                 Visibility="{x:Bind MemoryBuffer.HasValidationMessage, Mode=OneWay}" />
+    </StackPanel>
+  </Expander>
+</UserControl>

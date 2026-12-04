@@ -41,6 +41,7 @@ using EncryptionKey saveKey = store.GetOrCreate("save-key");
 | `CryptoManager` | `Encrypt` / `Decrypt` (bytes), `EncryptString` / `DecryptString` |
 | | `EncryptValue` / `DecryptInt32`, `DecryptInt64`, `DecryptDouble`, `DecryptDecimal`, `DecryptBoolean`, `DecryptChar`, `DecryptByte`, `DecryptDateTime`, `DecryptByteArray` |
 | | `Encrypt` / `Decrypt` (streams), `EncryptFile` / `DecryptFile`, `AppendLines`, `ReadAllLines`, plus `Async` versions |
+| `StreamingOptions` | `BufferSize`, `MaxDegreeOfParallelism`, `Default`: how streams and files are processed (`new CryptoManager(key, options)`) |
 | `WindowsKeyStore` | `GetOrCreate`, `TryGet`, `Save`, `Delete` (Windows build only) |
 | `LibraryInfo` | `TargetFramework`: which build is loaded |
 
@@ -49,6 +50,21 @@ save-slot id, without storing it; decryption succeeds only with the same bytes. 
 throws `CryptographicException("The data could not be decrypted.")`. Each typed value encrypts to 35 bytes
 plus its size (an `int` becomes 39 bytes), so serialize many values together (for example as JSON) and
 encrypt them once.
+
+Streams and files go through memory in 64 KiB chunks, so a file far bigger than the machine's memory is fine.
+By default the library works on one chunk at a time on the calling thread, which suits Unity (including
+WebGL, which has no threads) and phones. On a PC, `StreamingOptions` holds more of the file in memory at once
+and encrypts its chunks on several cores:
+
+```csharp
+var crypto = new CryptoManager(key, new StreamingOptions(16 * 1024 * 1024, Environment.ProcessorCount));
+await crypto.EncryptFileAsync("video.mp4", "video.mp4.aesc");
+```
+
+The buffer can be 64 KiB to 1 GiB, rounded up to whole 64 KiB chunks. Memory use is about twice the buffer,
+whatever the file size. On a 24-core PC this was about 2.5 times faster than the default in memory
+(about 8 GB/s instead of 3 GB/s); with real files the disk is usually the limit. The encrypted bytes are
+identical with any options, so data written with one setting reads back with any other, Unity included.
 
 ## Builds
 
@@ -78,6 +94,9 @@ automated tests yet.
 - encrypt text, typed values, single files or whole folders;
 - keep an encrypted notes log;
 - inspect encrypted data without the key;
+- choose how much memory Files, Batch and Log use at once ("Memory buffer", 64 KB to 1 GB, 16 MB by default).
+  Pick a preset, or type a size in Bytes, KB, MB or GB and add it to the presets. The app uses every core and
+  remembers your choice;
 - manage named keys, stored with DPAPI under `HKCU\Software\AESCryptoManager\App`. Keys can be exported and imported as Base64, so the game and the app can share a key.
 
 ```
@@ -99,8 +118,9 @@ Encrypted files get the extension `.aesc`. The app never suggests overwriting an
 
 The app installs nothing: to remove it, delete its folder. It keeps data in two places, which you can delete too:
 
-- its keys, in the registry under `HKEY_CURRENT_USER\Software\AESCryptoManager\App`. Anything encrypted with
-  a deleted key can never be decrypted again, unless you exported the key;
+- its keys, in the registry under `HKEY_CURRENT_USER\Software\AESCryptoManager\App`, and its settings, in the
+  `Settings` subkey of that key. Anything encrypted with a deleted key can never be decrypted again, unless
+  you exported the key;
 - the Log page's default file, `%LOCALAPPDATA%\AESCryptoManager\notes.aesc`.
 
 ## Releases

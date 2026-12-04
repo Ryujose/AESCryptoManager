@@ -23,9 +23,10 @@ public sealed partial class BatchViewModel : PageViewModel
     private readonly IFileDialogService _files;
     private readonly IDialogService _dialogs;
 
-    public BatchViewModel(KeySession keys, IFileDialogService files, IDialogService dialogs)
+    public BatchViewModel(KeySession keys, MemoryBufferViewModel memoryBuffer, IFileDialogService files, IDialogService dialogs)
     {
         _keys = keys;
+        MemoryBuffer = memoryBuffer;
         _files = files;
         _dialogs = dialogs;
         SourceFolder = string.Empty;
@@ -33,6 +34,9 @@ public sealed partial class BatchViewModel : PageViewModel
         SearchPattern = "*";
         IsEncryptMode = true;
     }
+
+    /// <summary>The memory buffer shared by the Files, Batch and Log pages.</summary>
+    public MemoryBufferViewModel MemoryBuffer { get; }
 
     [ObservableProperty]
     public partial string SourceFolder { get; set; }
@@ -141,7 +145,7 @@ public sealed partial class BatchViewModel : PageViewModel
 
                 ProgressValue++;
             }
-        });
+        }, MemoryBuffer.CreateOptions());
 
         string verb = encrypt ? "Encrypted" : "Decrypted";
         return failures == 0

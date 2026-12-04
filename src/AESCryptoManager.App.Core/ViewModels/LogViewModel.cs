@@ -13,14 +13,18 @@ public sealed partial class LogViewModel : PageViewModel
     private readonly IFileDialogService _files;
     private readonly Func<DateTime> _now;
 
-    public LogViewModel(KeySession keys, IFileDialogService files, string defaultLogPath, Func<DateTime>? now = null)
+    public LogViewModel(KeySession keys, MemoryBufferViewModel memoryBuffer, IFileDialogService files, string defaultLogPath, Func<DateTime>? now = null)
     {
         _keys = keys;
+        MemoryBuffer = memoryBuffer;
         _files = files;
         _now = now ?? (() => DateTime.Now);
         LogFilePath = defaultLogPath;
         NewEntry = string.Empty;
     }
+
+    /// <summary>The memory buffer shared by the Files, Batch and Log pages.</summary>
+    public MemoryBufferViewModel MemoryBuffer { get; }
 
     /// <summary>The default log location: %LOCALAPPDATA%\AESCryptoManager\notes.aesc.</summary>
     public static string DefaultLogPath =>
@@ -45,7 +49,7 @@ public sealed partial class LogViewModel : PageViewModel
         }
 
         string line = $"{_now().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}  {text}";
-        await _keys.UseAsync(crypto => crypto.AppendLinesAsync(path, [line], cancellationToken));
+        await _keys.UseAsync(crypto => crypto.AppendLinesAsync(path, [line], cancellationToken), MemoryBuffer.CreateOptions());
         NewEntry = string.Empty;
         await ReloadAsync(path, cancellationToken);
         return $"Added. The log has {Entries.Count} entr{(Entries.Count == 1 ? "y" : "ies")}.";
@@ -77,7 +81,7 @@ public sealed partial class LogViewModel : PageViewModel
 
     private async Task ReloadAsync(string path, CancellationToken cancellationToken)
     {
-        string[] lines = await _keys.UseAsync(crypto => crypto.ReadAllLinesAsync(path, cancellationToken));
+        string[] lines = await _keys.UseAsync(crypto => crypto.ReadAllLinesAsync(path, cancellationToken), MemoryBuffer.CreateOptions());
         Entries.Clear();
         foreach (string line in lines)
         {

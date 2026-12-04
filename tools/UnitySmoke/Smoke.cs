@@ -31,6 +31,7 @@ public static class Smoke
         failures += Check(output, "tampering and wrong keys are detected", Tampering);
         failures += Check(output, "streams round-trip, sync and async", Streams);
         failures += Check(output, "files, AppendLines and ReadAllLines", Files);
+        failures += Check(output, "1 MiB buffer on 4 threads: same bytes, round-trips", ParallelStreams);
 
         output.WriteLine(failures == 0 ? "All checks passed." : $"{failures} check(s) failed.");
         return failures;
@@ -248,6 +249,28 @@ public static class Smoke
         {
             Directory.Delete(directory, recursive: true);
         }
+    }
+
+    private static string? ParallelStreams()
+    {
+        using EncryptionKey key = EncryptionKey.FromBytes(TestVectors.TestKeyBytes());
+        var options = new StreamingOptions(1024 * 1024, 4);
+
+        using var stream = new MemoryStream();
+        new CryptoManager(key, options, new DeterministicRandom().Fill).Encrypt(new MemoryStream(TestVectors.FormatStreamPlaintext()), stream);
+        using var sha256 = SHA256.Create();
+        if (Hex.Format(sha256.ComputeHash(stream.ToArray())) != TestVectors.FormatStreamSha256)
+        {
+            return "a parallel stream differs from the format vector";
+        }
+
+        byte[] plaintext = Pattern(3_000_000);
+        using var encrypted = new MemoryStream();
+        using var decrypted = new MemoryStream();
+        var crypto = new CryptoManager(key, options);
+        crypto.Encrypt(new MemoryStream(plaintext), encrypted);
+        new CryptoManager(key).Decrypt(new MemoryStream(encrypted.ToArray()), decrypted);
+        return Hex.Format(decrypted.ToArray()) == Hex.Format(plaintext) ? null : "3 MB didn't round-trip";
     }
 
     private static bool DecryptsTo(GcmVector vector)

@@ -16,7 +16,7 @@ public sealed class FilesViewModelTests
     public void Create()
     {
         _directory = new TempDirectory();
-        _viewModel = new FilesViewModel(new KeySession(new InMemoryKeyStore()), _platform, _platform);
+        _viewModel = new FilesViewModel(new KeySession(new InMemoryKeyStore()), new MemoryBufferViewModel(new InMemorySettingsStore()), _platform, _platform);
     }
 
     [TestCleanup]
@@ -132,7 +132,7 @@ public sealed class BatchViewModelTests
     {
         _directory = new TempDirectory();
         _session = new KeySession(new InMemoryKeyStore());
-        _viewModel = new BatchViewModel(_session, _platform, _platform);
+        _viewModel = new BatchViewModel(_session, new MemoryBufferViewModel(new InMemorySettingsStore()), _platform, _platform);
     }
 
     [TestCleanup]

@@ -2,12 +2,14 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:app="using:AESCryptoManager.App"
+      xmlns:controls="using:AESCryptoManager.App.Controls"
       xmlns:vm="using:AESCryptoManager.App.ViewModels">
   <ScrollViewer>
     <StackPanel Style="{StaticResource PagePanelStyle}">
       <TextBlock Text="Batch" Style="{StaticResource TitleTextBlockStyle}" />
       <TextBlock Style="{StaticResource PageDescriptionStyle}"
                  Text="Encrypt or decrypt every matching file in a folder (not its subfolders) into another folder. The originals are never changed; a file that fails is listed and the rest carry on." />
+      <controls:MemoryBufferControl MemoryBuffer="{x:Bind ViewModel.MemoryBuffer}" />
 
       <ToggleSwitch Header="Mode" OnContent="Encrypt (adds .aesc)" OffContent="Decrypt (removes .aesc)"
                     IsOn="{x:Bind ViewModel.IsEncryptMode, Mode=TwoWay}" />

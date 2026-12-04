@@ -22,21 +22,27 @@ public sealed partial class KeySession : ObservableObject
     [ObservableProperty]
     public partial string ActiveKeyName { get; set; }
 
-    public T Use<T>(Func<CryptoManager, T> operation)
+    /// <summary>Loads the active key, runs <paramref name="operation"/> with a manager for it, then wipes the key.</summary>
+    /// <param name="operation">What to do with the key.</param>
+    /// <param name="options">How streams and files are processed (the memory buffer); the default if null.</param>
+    public T Use<T>(Func<CryptoManager, T> operation, StreamingOptions? options = null)
     {
         using EncryptionKey key = Store.GetOrCreate(ActiveKeyName);
-        return operation(new CryptoManager(key));
+        return operation(Create(key, options));
     }
 
-    public async Task<T> UseAsync<T>(Func<CryptoManager, Task<T>> operation)
+    public async Task<T> UseAsync<T>(Func<CryptoManager, Task<T>> operation, StreamingOptions? options = null)
     {
         using EncryptionKey key = Store.GetOrCreate(ActiveKeyName);
-        return await operation(new CryptoManager(key));
+        return await operation(Create(key, options));
     }
 
-    public async Task UseAsync(Func<CryptoManager, Task> operation)
+    public async Task UseAsync(Func<CryptoManager, Task> operation, StreamingOptions? options = null)
     {
         using EncryptionKey key = Store.GetOrCreate(ActiveKeyName);
-        await operation(new CryptoManager(key));
+        await operation(Create(key, options));
     }
+
+    private static CryptoManager Create(EncryptionKey key, StreamingOptions? options) =>
+        new(key, options ?? StreamingOptions.Default);
 }

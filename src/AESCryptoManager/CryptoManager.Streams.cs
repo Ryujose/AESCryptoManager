@@ -3,7 +3,7 @@ using AESCryptoManager.Internal;
 
 namespace AESCryptoManager;
 
-// Streams and files of any size, processed in 64 KiB chunks with constant memory.
+// Streams and files of any size, processed in 64 KiB chunks with constant memory (StreamingOptions.BufferSize at a time).
 // Each stream gets its own key (derived from the manager's key and a random salt), so tampering,
 // truncation, reordered chunks and chunks taken from other streams are all detected.
 public sealed partial class CryptoManager
@@ -17,23 +17,10 @@ public sealed partial class CryptoManager
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(destination, nameof(destination));
 
-        using var writer = new EncryptingWriter(_key, destination, _random);
-        var buffer = new byte[StreamFormat.ChunkPlaintextSize];
-        try
-        {
-            int read;
-            while ((read = source.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                writer.Write(buffer.AsSpan(0, read));
-            }
-
-            writer.Complete();
-            destination.Flush();
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(buffer);
-        }
+        using var writer = new EncryptingWriter(_key, destination, _random, Options);
+        writer.CopyFrom(source);
+        writer.Complete();
+        destination.Flush();
     }
 
     /// <summary>Encrypts everything read from <paramref name="source"/> into <paramref name="destination"/>.</summary>
@@ -47,23 +34,10 @@ public sealed partial class CryptoManager
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(destination, nameof(destination));
 
-        using var writer = new EncryptingWriter(_key, destination, _random);
-        var buffer = new byte[StreamFormat.ChunkPlaintextSize];
-        try
-        {
-            int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
-            {
-                await writer.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-            }
-
-            await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
-            await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
-        }
-        finally
-        {
-            CryptographicOperations.ZeroMemory(buffer);
-        }
+        using var writer = new EncryptingWriter(_key, destination, _random, Options);
+        await writer.CopyFromAsync(source, cancellationToken).ConfigureAwait(false);
+        await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
+        await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Decrypts a stream produced by <see cref="Encrypt(Stream, Stream)"/> or <see cref="EncryptFile"/>.</summary>
@@ -81,7 +55,7 @@ public sealed partial class CryptoManager
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(destination, nameof(destination));
 
-        using var reader = new DecryptingReader(_key, source);
+        using var reader = new DecryptingReader(_key, source, Options);
         while (reader.ReadChunk() is { } plaintext)
         {
             destination.Write(plaintext.Span);
@@ -103,7 +77,7 @@ public sealed partial class CryptoManager
         Guard.NotNull(source, nameof(source));
         Guard.NotNull(destination, nameof(destination));
 
-        using var reader = new DecryptingReader(_key, source);
+        using var reader = new DecryptingReader(_key, source, Options);
         while (await reader.ReadChunkAsync(cancellationToken).ConfigureAwait(false) is { } plaintext)
         {
             await destination.WriteAsync(plaintext, cancellationToken).ConfigureAwait(false);
@@ -192,11 +166,11 @@ public sealed partial class CryptoManager
 
         FileOperations.WriteAtomically(path, output =>
         {
-            using var writer = new EncryptingWriter(_key, output, _random);
+            using var writer = new EncryptingWriter(_key, output, _random, Options);
             if (File.Exists(path))
             {
                 using FileStream existing = FileOperations.OpenRead(path);
-                using var reader = new DecryptingReader(_key, existing);
+                using var reader = new DecryptingReader(_key, existing, Options);
                 while (reader.ReadChunk() is { } plaintext)
                 {
                     writer.Write(plaintext.Span);
@@ -223,11 +197,11 @@ public sealed partial class CryptoManager
 
         await FileOperations.WriteAtomicallyAsync(path, async output =>
         {
-            using var writer = new EncryptingWriter(_key, output, _random);
+            using var writer = new EncryptingWriter(_key, output, _random, Options);
             if (File.Exists(path))
             {
                 using FileStream existing = FileOperations.OpenRead(path, useAsync: true);
-                using var reader = new DecryptingReader(_key, existing);
+                using var reader = new DecryptingReader(_key, existing, Options);
                 while (await reader.ReadChunkAsync(cancellationToken).ConfigureAwait(false) is { } plaintext)
                 {
                     await writer.WriteAsync(plaintext, cancellationToken).ConfigureAwait(false);
@@ -252,7 +226,7 @@ public sealed partial class CryptoManager
     {
         string path = FileOperations.ResolvePath(encryptedFilePath, nameof(encryptedFilePath));
         using FileStream input = FileOperations.OpenRead(path);
-        using var reader = new DecryptingReader(_key, input);
+        using var reader = new DecryptingReader(_key, input, Options);
         using var plaintext = new SensitiveBuffer();
         while (reader.ReadChunk() is { } chunk)
         {
@@ -272,7 +246,7 @@ public sealed partial class CryptoManager
     {
         string path = FileOperations.ResolvePath(encryptedFilePath, nameof(encryptedFilePath));
         using FileStream input = FileOperations.OpenRead(path, useAsync: true);
-        using var reader = new DecryptingReader(_key, input);
+        using var reader = new DecryptingReader(_key, input, Options);
         using var plaintext = new SensitiveBuffer();
         while (await reader.ReadChunkAsync(cancellationToken).ConfigureAwait(false) is { } chunk)
         {
