@@ -53,8 +53,9 @@ public sealed partial class LogViewModel : PageViewModel
 
         string line = $"{_now().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}  {text}";
         long existingSize = File.Exists(path) ? new FileInfo(path).Length : 0;
-        await Progress.TrackAsync(existingSize, () => _keys.UseAsync(
-            crypto => crypto.AppendLinesAsync(path, [line], Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
+        StreamingOptions options = MemoryBuffer.CreateOptions();
+        await Progress.TrackAsync(existingSize, options, () => _keys.UseAsync(
+            crypto => crypto.AppendLinesAsync(path, [line], Progress.Reporter(), cancellationToken), options));
         NewEntry = string.Empty;
         await ReloadAsync(path, cancellationToken);
         return $"Added. The log has {Entries.Count} entr{(Entries.Count == 1 ? "y" : "ies")}.";
@@ -87,8 +88,9 @@ public sealed partial class LogViewModel : PageViewModel
     private async Task ReloadAsync(string path, CancellationToken cancellationToken)
     {
         string[] lines = [];
-        await Progress.TrackAsync(new FileInfo(path).Length, async () => lines = await _keys.UseAsync(
-            crypto => crypto.ReadAllLinesAsync(path, Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
+        StreamingOptions options = MemoryBuffer.CreateOptions();
+        await Progress.TrackAsync(new FileInfo(path).Length, options, async () => lines = await _keys.UseAsync(
+            crypto => crypto.ReadAllLinesAsync(path, Progress.Reporter(), cancellationToken), options));
         Entries.Clear();
         foreach (string line in lines)
         {

@@ -253,7 +253,7 @@ public sealed class MemoryBufferViewModelTests
     {
         using var directory = new TempDirectory();
         var platform = new FakePlatform();
-        var buffer = new MemoryBufferViewModel(_settings);
+        var buffer = new MemoryBufferViewModel(_settings, processorCount: 8);
         var files = new FilesViewModel(new KeySession(new InMemoryKeyStore()), buffer, platform, platform);
         string original = directory.PathOf("video.mp4");
         File.WriteAllBytes(original, Data.Pattern(3_000_000));
@@ -265,6 +265,7 @@ public sealed class MemoryBufferViewModelTests
         Assert.IsFalse(files.IsError, files.Status);
 
         Assert.AreEqual(100.0, files.Progress.Percent);
+        StringAssert.EndsWith(files.Progress.Text, "1 MB buffer, 8 threads", "Progress shows the buffer the operation used.");
 
         buffer.SelectedPresetIndex = 0; // 64 KB, one thread
         files.DecryptSourcePath = original + ".aesc";
@@ -273,6 +274,7 @@ public sealed class MemoryBufferViewModelTests
 
         Assert.IsFalse(files.IsError, files.Status);
         Assert.IsTrue(File.ReadAllBytes(original).AsSpan().SequenceEqual(File.ReadAllBytes(files.DecryptDestinationPath)));
+        StringAssert.EndsWith(files.Progress.Text, "64 KB buffer, 1 thread");
 
         // A buffer far bigger than the file (and than any array) holds the whole file, taking memory only for it.
         buffer.UnitIndex = UnitGB;

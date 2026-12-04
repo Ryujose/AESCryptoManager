@@ -4,7 +4,8 @@ using CommunityToolkit.Mvvm.ComponentModel;
 namespace AESCryptoManager.App.ViewModels;
 
 /// <summary>
-/// Progress of a file operation on the Files, Batch and Log pages: percent, bytes, speed and time left. The library
+/// Progress of a file operation on the Files, Batch and Log pages: percent, bytes, speed, the memory buffer and threads
+/// in use (taken from the very options the operation runs with), and time left. The library
 /// reports bytes from whichever thread does the work; they are only stored here, and <see cref="TrackAsync"/> reads
 /// them a few times a second on the page's own thread, so a fast operation never floods the UI. It appears only for
 /// operations that take more than a moment, so quick ones don't flicker.
@@ -20,6 +21,7 @@ public sealed partial class TransferProgress : ObservableObject
     private long _totalBytes;
     private long _doneBytes;
     private long _startTimestamp;
+    private string _settingInUse = string.Empty;
 
     /// <param name="time">The clock; the system clock if null.</param>
     public TransferProgress(TimeProvider? time = null)
@@ -37,7 +39,7 @@ public sealed partial class TransferProgress : ObservableObject
     [ObservableProperty]
     public partial double Percent { get; private set; }
 
-    /// <summary>For example "45% · 1.2 GB of 2.7 GB · 850 MB/s · about 2 min left".</summary>
+    /// <summary>For example "45% · 1.2 GB of 2.7 GB · 850 MB/s · 16 MB buffer, 24 threads · about 2 min left".</summary>
     [ObservableProperty]
     public partial string Text { get; private set; }
 
@@ -56,9 +58,11 @@ public sealed partial class TransferProgress : ObservableObject
 
     /// <summary>Runs <paramref name="operation"/>, which reports through <see cref="Reporter"/>, and shows its progress.</summary>
     /// <param name="totalBytes">Everything the operation will process, in bytes.</param>
+    /// <param name="options">The options the operation runs with, shown as its buffer and threads.</param>
     /// <param name="operation">The operation.</param>
-    public async Task TrackAsync(long totalBytes, Func<Task> operation)
+    public async Task TrackAsync(long totalBytes, StreamingOptions options, Func<Task> operation)
     {
+        _settingInUse = DescribeSetting(options);
         _totalBytes = Math.Max(0, totalBytes);
         Interlocked.Exchange(ref _doneBytes, 0);
         _startTimestamp = _time.GetTimestamp();
@@ -98,19 +102,31 @@ public sealed partial class TransferProgress : ObservableObject
         TimeSpan elapsed = _time.GetElapsedTime(_startTimestamp);
         if (elapsed >= EstimateAfter && done > 0)
         {
+            // The speed next to the buffer and threads that produced it.
             double bytesPerSecond = done / elapsed.TotalSeconds;
-            text += $" · {ByteSizes.Approximate(bytesPerSecond)}/s";
+            text += $" · {ByteSizes.Approximate(bytesPerSecond)}/s · {_settingInUse}";
             if (done < total)
             {
                 text += $" · about {FormatDuration((total - done) / bytesPerSecond)} left";
             }
         }
-        else if (done < total)
+        else
         {
-            text += " · estimating time left…";
+            text += $" · {_settingInUse}";
+            if (done < total)
+            {
+                text += " · estimating time left…";
+            }
         }
 
         Text = text;
+    }
+
+    /// <summary>"16 MB buffer, 24 threads" or "64 KB buffer, 1 thread": the buffer and how many threads work on it at once.</summary>
+    internal static string DescribeSetting(StreamingOptions options)
+    {
+        int threads = MemoryBufferViewModel.ThreadsFor(options.BufferSize, options.MaxDegreeOfParallelism);
+        return $"{ByteSizes.Exact(options.BufferSize)} buffer, {threads} thread{(threads == 1 ? string.Empty : "s")}";
     }
 
     /// <summary>"45 s", "3 min 20 s", "12 min", "1 h 5 min": precise when short, rounded up when long.</summary>

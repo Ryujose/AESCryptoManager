@@ -113,7 +113,8 @@ public sealed partial class BatchViewModel : PageViewModel
         Results.Clear();
         long[] sizes = files.Select(SizeOf).ToArray();
         int failures = 0;
-        await Progress.TrackAsync(sizes.Sum(), () => _keys.UseAsync(async crypto =>
+        StreamingOptions options = MemoryBuffer.CreateOptions();
+        await Progress.TrackAsync(sizes.Sum(), options, () => _keys.UseAsync(async crypto =>
         {
             long offset = 0;
             for (int i = 0; i < files.Length; i++)
@@ -143,7 +144,7 @@ public sealed partial class BatchViewModel : PageViewModel
 
                 offset += sizes[i];
             }
-        }, MemoryBuffer.CreateOptions()));
+        }, options));
 
         string verb = encrypt ? "Encrypted" : "Decrypted";
         return failures == 0
