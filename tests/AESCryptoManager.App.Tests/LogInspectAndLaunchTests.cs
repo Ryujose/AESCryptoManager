@@ -135,15 +135,27 @@ public sealed class InspectViewModelTests
 public sealed class EncryptedFileNamesTests
 {
     [TestMethod]
-    [DataRow(@"C:\s\save.json", @"C:\s\save.json.aesc")]
-    [DataRow(@"C:\s\save.json.aesc", @"C:\s\save.json")]
-    [DataRow(@"C:\s\SAVE.AESC", @"C:\s\SAVE")]
-    public void Suggest_EncryptsOrDecrypts(string source, string expected) =>
-        Assert.AreEqual(expected, EncryptedFileNames.Suggest(source));
+    public void Suggestions_FollowTheExtension()
+    {
+        Assert.AreEqual(@"C:\s\save.json.aesc", EncryptedFileNames.SuggestForEncryption(@"C:\s\save.json", _ => false));
+        Assert.AreEqual(@"C:\s\save.json", EncryptedFileNames.SuggestForDecryption(@"C:\s\save.json.aesc", _ => false));
+        Assert.AreEqual(@"C:\s\SAVE", EncryptedFileNames.SuggestForDecryption(@"C:\s\SAVE.AESC", _ => false));
+        Assert.AreEqual(@"C:\s
+otes.txt.decrypted", EncryptedFileNames.SuggestForDecryption(@"C:\s
+otes.txt", _ => false));
+    }
 
     [TestMethod]
-    public void ForDecrypted_OfAFileWithoutTheExtension_AddsDecrypted() =>
-        Assert.AreEqual("notes.txt.decrypted", EncryptedFileNames.ForDecrypted("notes.txt"));
+    public void Suggestions_SkipNamesThatAlreadyExist_AndKeepTheExtensionLast()
+    {
+        var existing = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        {
+            @"C:\s\photo.jpeg", @"C:\s\photo (decrypted).jpeg", @"C:\s\photo.jpeg.aesc", @"C:\s\photo (2).jpeg.aesc",
+        };
+
+        Assert.AreEqual(@"C:\s\photo (decrypted 2).jpeg", EncryptedFileNames.SuggestForDecryption(@"C:\s\photo.jpeg.aesc", existing.Contains));
+        Assert.AreEqual(@"C:\s\photo (3).jpeg.aesc", EncryptedFileNames.SuggestForEncryption(@"C:\s\photo.jpeg", existing.Contains));
+    }
 }
 
 /// <summary>Starts the real WinUI app (a window opens briefly) and checks it comes up and closes cleanly.</summary>

@@ -8,35 +8,52 @@
       <TextBlock Style="{StaticResource PageDescriptionStyle}"
                  Text="Encrypt or decrypt one file of any size. The original is never changed, and a failed decryption never leaves a partial file behind." />
 
-      <Grid ColumnSpacing="8">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <TextBox Header="File" Text="{x:Bind ViewModel.SourcePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PickSourceCommand}" />
-      </Grid>
-      <Grid ColumnSpacing="8">
-        <Grid.ColumnDefinitions>
-          <ColumnDefinition Width="*" />
-          <ColumnDefinition Width="Auto" />
-        </Grid.ColumnDefinitions>
-        <TextBox Header="Save the result as" Text="{x:Bind ViewModel.DestinationPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-        <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PickDestinationCommand}" />
-      </Grid>
-      <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
-                 Text="A file ending in .aesc is suggested for decryption back to its original name; anything else for encryption to name.aesc." />
-
-      <StackPanel Orientation="Horizontal" Spacing="8">
-        <Button Content="Encrypt" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.EncryptCommand}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
-        <Button Content="Decrypt" Command="{x:Bind ViewModel.DecryptCommand}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
-        <Button Content="Cancel" Command="{x:Bind ViewModel.CancelCommand}" IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
-      </StackPanel>
-
       <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
       <InfoBar IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False"
                Severity="{x:Bind app:Ui.Severity(ViewModel.IsError), Mode=OneWay}"
                Message="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Text="Encrypt a file" />
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox Header="File to encrypt" Text="{x:Bind ViewModel.EncryptSourcePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PickEncryptSourceCommand}" />
+      </Grid>
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox Header="Save the encrypted file as" Text="{x:Bind ViewModel.EncryptDestinationPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PickEncryptDestinationCommand}" />
+      </Grid>
+      <Button Content="Encrypt" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.EncryptCommand}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Text="Decrypt a file" />
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox Header="Encrypted file" Text="{x:Bind ViewModel.DecryptSourcePath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PickDecryptSourceCommand}" />
+      </Grid>
+      <Grid ColumnSpacing="8">
+        <Grid.ColumnDefinitions>
+          <ColumnDefinition Width="*" />
+          <ColumnDefinition Width="Auto" />
+        </Grid.ColumnDefinitions>
+        <TextBox Header="Save the decrypted file as" Text="{x:Bind ViewModel.DecryptDestinationPath, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+        <Button Grid.Column="1" Content="Browse…" VerticalAlignment="Bottom" Command="{x:Bind ViewModel.PickDecryptDestinationCommand}" />
+      </Grid>
+      <TextBlock Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" TextWrapping="Wrap"
+                 Text="The suggested name never replaces an existing file: next to the original photo.jpeg, photo.jpeg.aesc decrypts to photo (decrypted).jpeg." />
+      <Button Content="Decrypt" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.DecryptCommand}" IsEnabled="{x:Bind ViewModel.IsIdle, Mode=OneWay}" />
+
+      <Button Content="Cancel" Margin="0,12,0,0" Command="{x:Bind ViewModel.CancelCommand}" IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
     </StackPanel>
   </ScrollViewer>
 </Page>

@@ -70,6 +70,8 @@ Work one phase at a time on its own branch (`upgrade/phase-<n>-<topic>`) and sto
 - Every action goes through `PageViewModel.RunAsync`, which maps expected failures to a status message. Decryption failures show the library's generic message; nothing is logged.
 - Keys never outlive an operation: `KeySession.Use/UseAsync` loads the active key, uses it and disposes it. Exporting a key needs a confirmation and goes to the clipboard as sensitive (no history, no roaming), never on screen.
 - Anything destructive (replacing a file, deleting or overwriting a key, writing into a non-empty folder) asks first through `IDialogService`; tests cover both answers.
+- The Files page has separate "Encrypt a file" and "Decrypt a file" sections with their own inputs; never share paths between the two operations (a shared pair made Decrypt act on the just-encrypted original). Decrypt checks the file's structure first (`EncryptedDataInfo`) and explains a non-encrypted file or one holding text/a value instead of showing the generic error.
+- Suggested destinations never point to an existing file (`EncryptedFileNames.SuggestForEncryption` / `SuggestForDecryption`): decrypting next to the original gives `name (decrypted).ext`, encrypting again gives `name (2).ext.aesc`, keeping the original extension last. "Replace file?" only appears when the user picks an existing file themselves.
 - The app needs the `net11.0-windows` library build; it doesn't support `EnableWindowsKeyStore=false`.
 - `EnableMsixTooling` must stay `true` even though the app is unpackaged. Without it `dotnet publish` leaves out `AESCryptoManager.App.pri` and the published app crashes on start (0xC000027B in Microsoft.UI.Xaml.dll), while debug builds work.
 
