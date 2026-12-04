@@ -1,0 +1,33 @@
+<Page x:Class="AESCryptoManager.App.Pages.TextPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:app="using:AESCryptoManager.App">
+  <ScrollViewer>
+    <StackPanel Style="{StaticResource PagePanelStyle}">
+      <TextBlock Text="Text" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Style="{StaticResource PageDescriptionStyle}"
+                 Text="Encrypt text into Base64 you can store or send, and decrypt it back. Uses the active key (see Keys)." />
+
+      <TextBox Header="Plain text"
+               Text="{x:Bind ViewModel.PlainText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+               AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" />
+      <TextBox Header="Associated data (optional)"
+               PlaceholderText="For example a save-slot id. Decrypting needs exactly the same value."
+               Text="{x:Bind ViewModel.AssociatedData, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Encrypt ↓" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.EncryptCommand}" />
+        <Button Content="Decrypt ↑" Command="{x:Bind ViewModel.DecryptCommand}" />
+        <Button Content="Copy Base64" Command="{x:Bind ViewModel.CopyEncryptedCommand}" />
+      </StackPanel>
+
+      <InfoBar IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False"
+               Severity="{x:Bind app:Ui.Severity(ViewModel.IsError), Mode=OneWay}"
+               Message="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+      <TextBox Header="Encrypted (Base64)"
+               Text="{x:Bind ViewModel.EncryptedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+               AcceptsReturn="True" TextWrapping="Wrap" MinHeight="110" FontFamily="Consolas" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

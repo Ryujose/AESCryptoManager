@@ -1,0 +1,44 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!--
+    Runs the same tests as AESCryptoManager.Tests, but against the netstandard2.1 build
+    of the library (the one Unity uses), hosted on .NET 11. UnityMonoSmokeTests then runs
+    that build on Unity's own Mono runtime.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);TESTING_NETSTANDARD</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\AESCryptoManager.Tests\**\*.cs" Link="Shared\%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AESCryptoManager\AESCryptoManager.csproj"
+                      SetTargetFramework="TargetFramework=netstandard2.1"
+                      SkipGetTargetFrameworkProperties="true" />
+
+    <!-- Built first so UnityMonoSmokeTests can run them; not referenced as assemblies. -->
+    <ProjectReference Include="..\..\tools\UnitySmoke\UnitySmoke.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true" />
+    <ProjectReference Include="..\..\tools\UnitySmoke.Host\UnitySmoke.Host.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <!--
+    NuGet resolves the library's dependencies for this project's own target (net11.0, which has none),
+    not for the netstandard2.1 build referenced above, so BouncyCastle has to be referenced here.
+  -->
+  <ItemGroup>
+    <PackageReference Include="BouncyCastle.Cryptography" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ArtifactsPath" Value="$(ArtifactsPath)" />
+    <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+  </ItemGroup>
+
+</Project>

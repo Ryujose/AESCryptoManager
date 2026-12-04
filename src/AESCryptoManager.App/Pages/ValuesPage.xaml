@@ -1,0 +1,34 @@
+<Page x:Class="AESCryptoManager.App.Pages.ValuesPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:app="using:AESCryptoManager.App">
+  <ScrollViewer>
+    <StackPanel Style="{StaticResource PagePanelStyle}">
+      <TextBlock Text="Values" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Style="{StaticResource PageDescriptionStyle}"
+                 Text="Encrypt a typed value exactly as the game's EncryptValue would, for example to make test data, or decrypt one to see what it holds. Decrypting needs the same type it was encrypted as." />
+
+      <ComboBox Header="Type" MinWidth="240"
+                ItemsSource="{x:Bind ViewModel.TypeNames}"
+                SelectedIndex="{x:Bind ViewModel.SelectedTypeIndex, Mode=TwoWay}" />
+      <TextBox Header="Value"
+               Text="{x:Bind ViewModel.ValueText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+      <TextBlock Style="{StaticResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                 Text="{x:Bind ViewModel.FormatHint, Mode=OneWay}" />
+
+      <StackPanel Orientation="Horizontal" Spacing="8">
+        <Button Content="Encrypt ↓" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.EncryptCommand}" />
+        <Button Content="Decrypt ↑" Command="{x:Bind ViewModel.DecryptCommand}" />
+      </StackPanel>
+
+      <InfoBar IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False"
+               Severity="{x:Bind app:Ui.Severity(ViewModel.IsError), Mode=OneWay}"
+               Message="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+      <TextBox Header="Encrypted (Base64)"
+               Text="{x:Bind ViewModel.EncryptedText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+               AcceptsReturn="True" TextWrapping="Wrap" MinHeight="80" FontFamily="Consolas" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

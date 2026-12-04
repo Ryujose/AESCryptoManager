@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Checks that run against the netstandard2.1 build of the library on Unity's Mono runtime.
+    UnitySmoke.Host loads this assembly; CopyLocalLockFileAssemblies puts every dependency
+    (as Unity would get them in Assets/Plugins) next to it.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.1</TargetFramework>
+    <CopyLocalLockFileAssemblies>true</CopyLocalLockFileAssemblies>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AESCryptoManager\AESCryptoManager.csproj" />
+  </ItemGroup>
+
+  <!-- The same NIST, RFC 5869 and format vectors the unit tests use. -->
+  <ItemGroup>
+    <Compile Include="..\..\tests\AESCryptoManager.Tests\TestVectors.cs" Link="TestVectors.cs" />
+  </ItemGroup>
+
+</Project>

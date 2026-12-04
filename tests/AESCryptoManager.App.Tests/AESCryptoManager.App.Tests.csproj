@@ -1,0 +1,30 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!--
+    Tests the app's view models through in-memory fakes (no registry, no UI), plus one launch test
+    that starts the real WinUI app and checks its window appears.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AESCryptoManager.App.Core\AESCryptoManager.App.Core.csproj" />
+    <!-- Built first so AppLaunchTests can start it; not referenced as an assembly. -->
+    <ProjectReference Include="..\..\src\AESCryptoManager.App\AESCryptoManager.App.csproj"
+                      ReferenceOutputAssembly="false"
+                      SkipGetTargetFrameworkProperties="true" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="..\AESCryptoManager.Tests\TestHelpers.cs" Link="Shared\TestHelpers.cs" />
+    <Compile Include="..\AESCryptoManager.Tests\TestVectors.cs" Link="Shared\TestVectors.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <AssemblyMetadata Include="ArtifactsPath" Value="$(ArtifactsPath)" />
+    <AssemblyMetadata Include="Configuration" Value="$(Configuration)" />
+    <AssemblyMetadata Include="AppRuntimeIdentifier" Value="$(NETCoreSdkRuntimeIdentifier)" />
+  </ItemGroup>
+
+</Project>

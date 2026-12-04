@@ -1,0 +1,25 @@
+<Project>
+
+  <!-- Shared settings for every project in AESCryptoManager.slnx. -->
+  <PropertyGroup>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <AnalysisLevel>latest</AnalysisLevel>
+
+    <!-- All build output goes to ./artifacts/{bin,obj,publish}/<project>/<pivot>/ -->
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts</ArtifactsPath>
+
+    <!--
+      Builds the net11.0-windows flavor of the library, which adds WindowsKeyStore (DPAPI).
+      Turn it off with -p:EnableWindowsKeyStore=false; the library and its tests both follow it.
+    -->
+    <EnableWindowsKeyStore Condition="'$(EnableWindowsKeyStore)' == ''">true</EnableWindowsKeyStore>
+
+    <!-- Reproducible paths in PDBs and packages when built by GitHub Actions. -->
+    <ContinuousIntegrationBuild Condition="'$(GITHUB_ACTIONS)' == 'true'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+
+</Project>

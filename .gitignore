@@ -1,0 +1,27 @@
+# Build output
+[Bb]in/
+[Oo]bj/
+artifacts/
+
+# IDE / per-user state (Rider's own .idea ignores live in .idea/**/.gitignore)
+.vs/
+*.user
+*.suo
+
+# NuGet (legacy packages.config restore folder)
+packages/
+*.nupkg
+
+# Test runs
+TestResults/
+
+# UWP / WinUI packaging output
+AppPackages/
+BundleArtifacts/
+
+# Signing keys and certificates: never commit
+*.pfx
+*.snk
+
+# IDE settings stay on each developer's machine
+.idea/

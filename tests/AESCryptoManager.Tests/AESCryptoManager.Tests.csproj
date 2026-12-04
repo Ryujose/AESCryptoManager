@@ -1,0 +1,16 @@
+<Project Sdk="MSTest.Sdk">
+
+  <!--
+    Runs the shared tests against the net11.0 build of the library and, with EnableWindowsKeyStore,
+    against the net11.0-windows build too (which adds the WindowsKeyStore tests).
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net11.0</TargetFrameworks>
+    <TargetFrameworks Condition="'$(EnableWindowsKeyStore)' == 'true'">$(TargetFrameworks);net11.0-windows</TargetFrameworks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\AESCryptoManager\AESCryptoManager.csproj" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,38 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".gitignore" />
+    <File Path="CLAUDE.md" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="LICENSE" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+    <File Path="THIRD-PARTY-NOTICES.md" />
+  </Folder>
+  <Folder Name="/docs/">
+    <File Path="docs/format-v1.md" />
+  </Folder>
+  <Folder Name="/eng/">
+    <File Path="eng/Build-Release.ps1" />
+    <File Path="eng/Test-PublishedApp.ps1" />
+  </Folder>
+  <Folder Name="/.github/workflows/">
+    <File Path=".github/workflows/ci.yml" />
+    <File Path=".github/workflows/release.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/AESCryptoManager/AESCryptoManager.csproj" />
+    <Project Path="src/AESCryptoManager.App/AESCryptoManager.App.csproj" />
+    <Project Path="src/AESCryptoManager.App.Core/AESCryptoManager.App.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/AESCryptoManager.Tests/AESCryptoManager.Tests.csproj" />
+    <Project Path="tests/AESCryptoManager.Tests.NetStandard/AESCryptoManager.Tests.NetStandard.csproj" />
+    <Project Path="tests/AESCryptoManager.App.Tests/AESCryptoManager.App.Tests.csproj" />
+  </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/UnitySmoke/UnitySmoke.csproj" />
+    <Project Path="tools/UnitySmoke.Host/UnitySmoke.Host.csproj" />
+  </Folder>
+</Solution>

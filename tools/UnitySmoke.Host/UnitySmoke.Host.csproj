@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Entry point for Unity's mono.exe. Mono runs .NET Framework executables, and .NET Framework
+    can't reference a netstandard2.1 assembly at compile time, so this host loads UnitySmoke.dll
+    by reflection: mono.exe UnitySmoke.Host.exe <folder containing UnitySmoke.dll>
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+</Project>

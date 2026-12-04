@@ -1,0 +1,35 @@
+<Window x:Class="AESCryptoManager.App.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:app="using:AESCryptoManager.App"
+        Title="AESCryptoManager">
+  <Window.SystemBackdrop>
+    <MicaBackdrop />
+  </Window.SystemBackdrop>
+
+  <NavigationView x:Name="Navigation"
+                  PaneDisplayMode="Left"
+                  IsBackButtonVisible="Collapsed"
+                  IsSettingsVisible="False"
+                  OpenPaneLength="220"
+                  SelectionChanged="OnNavigationSelectionChanged">
+    <NavigationView.MenuItems>
+      <NavigationViewItem Content="Text" Tag="Text" Icon="Font" />
+      <NavigationViewItem Content="Values" Tag="Values" Icon="Calculator" />
+      <NavigationViewItem Content="Files" Tag="Files" Icon="Document" />
+      <NavigationViewItem Content="Batch" Tag="Batch" Icon="Folder" />
+      <NavigationViewItem Content="Log" Tag="Log" Icon="List" />
+      <NavigationViewItem Content="Inspect" Tag="Inspect" Icon="Zoom" />
+    </NavigationView.MenuItems>
+    <NavigationView.FooterMenuItems>
+      <NavigationViewItem Content="Keys" Tag="Keys" Icon="Permissions" />
+    </NavigationView.FooterMenuItems>
+    <NavigationView.PaneFooter>
+      <TextBlock Margin="16,4,16,12"
+                 Style="{StaticResource CaptionTextBlockStyle}"
+                 Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                 TextTrimming="CharacterEllipsis"
+                 Text="{x:Bind app:Ui.KeyLabel(KeySession.ActiveKeyName), Mode=OneWay}" />
+    </NavigationView.PaneFooter>
+  </NavigationView>
+</Window>

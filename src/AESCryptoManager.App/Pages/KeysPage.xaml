@@ -1,0 +1,45 @@
+<Page x:Class="AESCryptoManager.App.Pages.KeysPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:app="using:AESCryptoManager.App">
+  <ScrollViewer>
+    <StackPanel Style="{StaticResource PagePanelStyle}">
+      <TextBlock Text="Keys" Style="{StaticResource TitleTextBlockStyle}" />
+      <TextBlock Style="{StaticResource PageDescriptionStyle}"
+                 Text="Named keys, stored in your Windows user profile and protected with DPAPI. Every page encrypts with the key in use; it's created the first time it's needed." />
+
+      <InfoBar IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False"
+               Severity="{x:Bind app:Ui.Severity(ViewModel.IsError), Mode=OneWay}"
+               Message="{x:Bind ViewModel.Status, Mode=OneWay}" />
+
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Text="Stored keys" />
+      <TextBlock Text="{x:Bind app:Ui.InUseLabel(ViewModel.ActiveKeyName), Mode=OneWay}" />
+      <TextBlock Style="{StaticResource PageDescriptionStyle}" Visibility="{x:Bind ViewModel.HasNoKeys, Mode=OneWay}"
+                 Text="No keys stored yet. The key in use is created the first time you encrypt something, or create one below." />
+      <ListView x:Name="KeyList" MaxHeight="260" SelectionMode="Single" Visibility="{x:Bind ViewModel.HasKeys, Mode=OneWay}"
+                BorderThickness="1" BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}" CornerRadius="8"
+                ItemsSource="{x:Bind ViewModel.KeyNames}"
+                SelectedItem="{x:Bind ViewModel.SelectedKeyName, Mode=OneWay}"
+                SelectionChanged="OnKeySelectionChanged">
+        <ListView.ItemTemplate>
+          <DataTemplate x:DataType="x:String">
+            <TextBlock Text="{x:Bind}" Padding="0,6" />
+          </DataTemplate>
+        </ListView.ItemTemplate>
+      </ListView>
+      <StackPanel Orientation="Horizontal" Spacing="8" Visibility="{x:Bind ViewModel.HasKeys, Mode=OneWay}">
+        <Button Content="Use this key" Style="{StaticResource AccentButtonStyle}" Command="{x:Bind ViewModel.UseSelectedCommand}" />
+        <Button Content="Export…" Command="{x:Bind ViewModel.ExportCommand}" />
+        <Button Content="Delete…" Command="{x:Bind ViewModel.DeleteCommand}" />
+      </StackPanel>
+
+      <TextBlock Style="{StaticResource SectionTitleStyle}" Text="New or imported key" />
+      <TextBox Header="Name" Width="320" HorizontalAlignment="Left"
+               Text="{x:Bind ViewModel.NewKeyName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+      <Button Content="Create a random key" Command="{x:Bind ViewModel.CreateCommand}" />
+      <PasswordBox Header="Or import a key (Base64, from Export)" Width="420" HorizontalAlignment="Left"
+                   Password="{x:Bind ViewModel.ImportText, Mode=TwoWay}" />
+      <Button Content="Import" Command="{x:Bind ViewModel.ImportCommand}" />
+    </StackPanel>
+  </ScrollViewer>
+</Page>

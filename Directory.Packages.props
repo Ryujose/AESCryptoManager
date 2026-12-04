@@ -1,0 +1,23 @@
+<Project>
+
+  <!-- Central package versions. Every dependency must also work in Unity (see CLAUDE.md). -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- netstandard2.1 (Unity) build only: AES-GCM and HKDF, because AesGcm throws on Unity's Mono. -->
+    <PackageVersion Include="BouncyCastle.Cryptography" Version="2.7.0" />
+    <!-- net11.0-windows build only: DPAPI for WindowsKeyStore. -->
+    <PackageVersion Include="System.Security.Cryptography.ProtectedData" Version="11.0.0" />
+  </ItemGroup>
+
+  <!-- The WinUI 3 app only; the library never depends on these. -->
+  <ItemGroup>
+    <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+    <!-- Only the WinUI part of the Windows App SDK, not the AI/ML/Search/Widgets metapackage. -->
+    <PackageVersion Include="Microsoft.WindowsAppSDK.WinUI" Version="2.7.0" />
+    <PackageVersion Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.28000.3231" />
+  </ItemGroup>
+
+</Project>

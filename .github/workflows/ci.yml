@@ -1,0 +1,48 @@
+# Build and test everything, then publish the desktop app and check it starts.
+# Runs on every push to main and every pull request.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('global.json', 'Directory.Packages.props', '**/*.csproj') }}
+
+      - name: Build
+        run: dotnet build -c Release -nologo
+
+      # No Unity on GitHub's runners, so the Unity Mono smoke test reports Inconclusive here.
+      - name: Test
+        run: dotnet test --solution AESCryptoManager.slnx -c Release --no-build
+
+      # Catches publish-only problems (like a missing .pri) that the tests can't see.
+      - name: Publish the app and check it starts
+        shell: pwsh
+        run: |
+          dotnet publish src/AESCryptoManager.App/AESCryptoManager.App.csproj -c Release -r win-x64 --self-contained -nologo
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./eng/Test-PublishedApp.ps1 -AppPath artifacts/publish/AESCryptoManager.App/release_win-x64/AESCryptoManager.App.exe

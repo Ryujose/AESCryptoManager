@@ -1,0 +1,47 @@
+# Push a tag like v2.0.0 (or v2.0.0-beta.1, published as a pre-release) to build, test and
+# publish a GitHub Release with the app zips, the Unity zip, the NuGet package and checksums.
+# The nuget.org push runs only once a NUGET_API_KEY secret exists (planned for when the repo is public).
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write # create the GitHub Release
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Build, test and package
+        shell: pwsh
+        run: ./eng/Build-Release.ps1 -Version $env:TAG.Substring(1)
+
+      - name: Create the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $version = $env:TAG.Substring(1)
+          $preRelease = if ($version.Contains('-')) { @('--prerelease') } else { @() }
+          $files = (Get-ChildItem artifacts/release -File).FullName
+          gh release create $env:TAG @files --title "AESCryptoManager $version" --generate-notes @preRelease
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Push to nuget.org
+        if: ${{ env.NUGET_API_KEY != '' }}
+        shell: pwsh
+        run: |
+          dotnet nuget push "artifacts/release/*.nupkg" --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

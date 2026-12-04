@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    View models and services of the WinUI 3 app, with no UI dependency so they can be unit-tested.
+    The WinUI project (AESCryptoManager.App) holds only views and the Windows implementations of
+    the service interfaces. Needs the net11.0-windows library build (WindowsKeyStore).
+  -->
+  <PropertyGroup>
+    <TargetFramework>net11.0-windows</TargetFramework>
+    <RootNamespace>AESCryptoManager.App</RootNamespace>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="CommunityToolkit.Mvvm" />
+    <ProjectReference Include="..\AESCryptoManager\AESCryptoManager.csproj" />
+  </ItemGroup>
+
+</Project>
