@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for releases: paste it into the SignPath project as its default
+  artifact configuration. Keep this copy in sync with SignPath.
+
+  The signed artifact is the GitHub Actions artifact that .github/workflows/release.yml uploads: a ZIP
+  holding the two app zips (win-x64, win-arm64) and the Unity zip. Only files built from this repository
+  are signed. Third-party files (the .NET and Windows App SDK runtimes, CommunityToolkit.Mvvm, WebView2,
+  BouncyCastle) are left exactly as their publishers shipped them, as SignPath Foundation requires.
+  Every signed file must carry product name "AESCryptoManager" and this release's version
+  (Directory.Build.props sets both).
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <parameters>
+    <parameter name="version" required="true" />
+  </parameters>
+  <zip-file>
+    <zip-file path="AESCryptoManager.App-*-win-*.zip" min-matches="2" max-matches="unbounded">
+      <pe-file-set product-name="AESCryptoManager" product-version="${version}" company-name="Jose Luis Guerra Infante">
+        <include path="AESCryptoManager.App.exe" />
+        <include path="AESCryptoManager.App.dll" />
+        <include path="AESCryptoManager.App.Core.dll" />
+        <include path="AESCryptoManager.dll" />
+        <for-each>
+          <authenticode-sign />
+        </for-each>
+      </pe-file-set>
+    </zip-file>
+    <zip-file path="AESCryptoManager-*-unity.zip">
+      <pe-file path="AESCryptoManager.dll" product-name="AESCryptoManager" product-version="${version}" company-name="Jose Luis Guerra Infante">
+        <authenticode-sign />
+      </pe-file>
+    </zip-file>
+  </zip-file>
+</artifact-configuration>

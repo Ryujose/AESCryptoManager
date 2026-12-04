@@ -1,6 +1,6 @@
 # AESCryptoManager: rules for Claude
 
-AES-256-GCM encryption library (originally 2016-2018), rebuilt as version 2.0 in phases. Read this whole file before making any change; `README.md` describes the API and `docs/format-v1.md` the data format.
+AES-256-GCM encryption library (originally 2016-2018), rebuilt in 2026 in phases (first public release: 1.0.0). Read this whole file before making any change; `README.md` describes the API and `docs/format-v1.md` the data format.
 
 ## Decisions (agreed 2026-12-03/04)
 
@@ -8,7 +8,7 @@ AES-256-GCM encryption library (originally 2016-2018), rebuilt as version 2.0 in
 |---|---|
 | Target frameworks | `net11.0` (SDK 11.0.100) for modern apps, using current .NET/C# features; `net11.0-windows` = net11.0 + `WindowsKeyStore`; `netstandard2.1` for the Unity 6 game. One multi-targeted library: `src/AESCryptoManager`. |
 | Old data | **None exists**: nothing was ever built on the old library. Clean break: no legacy decrypt path, no Rijndael-256, no BinaryFormatter, no NrbfDecoder. |
-| Public API (v2.0) | `EncryptionKey`, `CryptoManager` (bytes, strings, typed values, streams, files, `AppendLines`/`ReadAllLines`, sync + async), `WindowsKeyStore`, `LibraryInfo`. Approved 2026-12-04. |
+| Public API | `EncryptionKey`, `CryptoManager` (bytes, strings, typed values, streams, files, `AppendLines`/`ReadAllLines`, sync + async), `WindowsKeyStore`, `LibraryInfo`. Approved 2026-12-04. |
 | Typed values | Kept (user's choice, knowing the cost): int, long, double, decimal, bool, char, byte, DateTime, byte[]. Tag numbers are part of format v1 and never change. |
 | Encrypted append | Kept as `AppendLines`: decrypt in memory, append, re-encrypt to a temp file, atomic replace; plaintext never on disk. `ReadAllLines` added as its read-back counterpart. "Delete original file" was dropped. |
 | Crypto backend | `net11.0`: `System.Security.Cryptography` (`AesGcm`, `HKDF`). `netstandard2.1`: BouncyCastle 2.7.0, because `AesGcm` throws `PlatformNotSupportedException` on Unity 6 Mono (verified). Outputs are byte-identical (verified by vectors on both). |
@@ -16,18 +16,20 @@ AES-256-GCM encryption library (originally 2016-2018), rebuilt as version 2.0 in
 | Packages | Library: BouncyCastle.Cryptography 2.7.0 (netstandard2.1 only), System.Security.Cryptography.ProtectedData 11.0.0 (net11.0-windows only). App only: Microsoft.WindowsAppSDK.WinUI 2.7.0 (just the WinUI part, not the AI/ML/Search/Widgets metapackage), Microsoft.Windows.SDK.BuildTools 10.0.28000.3231, CommunityToolkit.Mvvm 8.4.2. Versions in `Directory.Packages.props`. All approved 2026-12-04. |
 | Desktop app (step 4, agreed 2026-12-04) | WinUI 3 app `src/AESCryptoManager.App` replaces the deleted UWP projects. Pages: Text, Values, Files, Batch, Log, Inspect, Keys (with Base64 import/export behind a confirmation). MVVM with CommunityToolkit.Mvvm; view models in `src/AESCryptoManager.App.Core` (no UI dependency, unit-tested). Unpackaged, Windows App SDK runtime bundled (`WindowsAppSDKSelfContained`), x64 + ARM64, `net11.0-windows10.0.19041.0`, Windows 10 1809+. Keys live under `HKCU\Software\AESCryptoManager\App`. Encrypted files use the extension `.aesc`. |
 | Library additions (step 4) | `EncryptedDataInfo` (+ `EncryptedDataKind`): read-only description of encrypted data without the key, for the Inspect page. `WindowsKeyStore.GetNames()`, for the Keys page. Both additive. |
-| CI and releases (step 5, agreed 2026-12-04) | GitHub repo `AESCryptoManager` on the user's account, which the user creates. It starts **private** and goes public "when all is good". `ci.yml`: build + test + publish + launch the published app, on pushes to `main` and on PRs. `release.yml`: on a `v*` tag, runs `eng/Build-Release.ps1`, which produces app zips (x64/ARM64), a Unity zip, a NuGet package + symbols and SHA256SUMS, then creates the GitHub Release; tags with `-` become pre-releases. nuget.org push: wired up, runs only once a `NUGET_API_KEY` secret exists (when public). |
+| CI and releases (step 5, agreed 2026-12-04) | GitHub repo `AESCryptoManager` on the user's account, which the user creates. It starts **private** and goes public "when all is good". `ci.yml`: build + test + publish + launch the published app, on pushes to `main` and on PRs. `release.yml`: started from "Run workflow" (version input, on `main`; it creates the tag) or by a pushed `v*` tag, runs `eng/Build-Release.ps1`, which produces app zips (x64/ARM64), a Unity zip, a NuGet package + symbols and SHA256SUMS, then creates the GitHub Release; tags with `-` become pre-releases. nuget.org push: wired up, runs only once a `NUGET_API_KEY` secret exists (when public). |
+| Versioning (2026-12-04) | Versions come **only** from the Release workflow: its version input or a `vX.Y.Z` tag, passed to `eng/Build-Release.ps1 -Version`. Never hard-code a release version; `Directory.Build.props` holds the placeholder `0.0.0-dev` for every other build. The first public release is **1.0.0** (the user's choice). The data format version ("v1" in `docs/format-v1.md`) is a separate number. |
 | License (2026-12-04) | MIT (`LICENSE`, `PackageLicenseExpression` MIT). `THIRD-PARTY-NOTICES.md` lists every redistributed component (BouncyCastle in the Unity zip; .NET runtime, CommunityToolkit.Mvvm, Windows App SDK, Windows SDK projection and WebView2 loader in the app zips), and both files ship inside every zip. Adding or upgrading a dependency means updating that file. |
-| Repository contents | Audited 2026-12-04 before the first push: no keys, certificates or tokens in any published file. The only personal data is the copyright holder, the user's full name, in `LICENSE` and the package `Copyright` (the user's choice; `Authors`/`Company` stay "Dolphin Splendidus"). `.idea/` is untracked (IDE settings stay local). `CLAUDE.md` is public too, so never put secrets, personal data or anything private in it. The commit author email is visible (the user's choice). |
-| Still open before going public | Code signing (unsigned exe → SmartScreen warning), GitHub Pages download page (needs a public repo on a free plan). Post-quantum: AES-256 is already considered quantum-resistant; ML-KEM/ML-DSA only matter if public-key features (key exchange, signatures) get added, possibly as a second package (the user may extend the project; the repo can be renamed then). |
-| Git history on GitHub | The user chose to start `main` as **one fresh commit** with only the 2.0 code: the 2018 code never appears in the public history. The full step-by-step history stays local in the `upgrade/phase-*` branches. The user keeps their current commit email. |
+| Repository contents | Audited 2026-12-04 before the first push: no keys, certificates or tokens in any published file. The only personal data is the copyright holder, the user's full name, in `LICENSE` and the package `Copyright` and as `Authors`/`Company` (the user's choice: no company name is used anywhere, only the user's name). `.idea/` is untracked (IDE settings stay local). `CLAUDE.md` is public too, so never put secrets, personal data or anything private in it. The commit author email is visible (the user's choice). |
+| Code signing (2026-12-04) | **SignPath Foundation** (free program for open source; the user is an individual in Barcelona, so Azure Artifact Signing isn't available to them). Publisher shown: "SignPath Foundation". Order: go public → publish a first unsigned release (SignPath requires the project to be "released") → user applies at signpath.org with 2FA on GitHub and SignPath → after approval the user adds secret `SIGNPATH_API_TOKEN` and repo variables `SIGNPATH_ORGANIZATION_ID`, `SIGNPATH_PROJECT_SLUG`, `SIGNPATH_POLICY_SLUG`, and pastes `.signpath/artifact-configuration.xml` into SignPath as the default artifact configuration. From then on every tagged release waits for the user's approval in SignPath. |
+| Still open before going public | GitHub Pages download page (needs a public repo on a free plan). Post-quantum: AES-256 is already considered quantum-resistant; ML-KEM/ML-DSA only matter if public-key features (key exchange, signatures) get added, possibly as a second package (the user may extend the project; the repo can be renamed then). |
+| Git history on GitHub | The user chose to start `main` as **one fresh commit** with only the rebuilt code: the 2018 code never appears in the public history. The full step-by-step history stays local in the `upgrade/phase-*` branches. The user keeps their current commit email. |
 | Version control | Until step 5's first push: local repo, no remote; the old `main` (`538db15`, untouched 2018 code) is kept as the local branch `archive/main-2018`, and the step history lives in the local `upgrade/phase-*` branches. After it: `main` on GitHub is the trunk; new work goes through branches and PRs. |
 
 ## Phases
 
 1. Done: rules + git baseline.
 2. Done: SDK 11.0.100, `global.json`, `nuget.config`, `Directory.Build.props`, `AESCryptoManager.slnx`, library skeleton, MSTest 4.5.3, Unity Mono smoke runner.
-3. Done: v2.0 API, AES-256-GCM on both backends, chunked stream/file format, typed values, encrypted append, Windows key store, docs. Old library/test projects and `AESCryptoManager.sln` deleted.
+3. Done: new API, AES-256-GCM on both backends, chunked stream/file format, typed values, encrypted append, Windows key store, docs. Old library/test projects and `AESCryptoManager.sln` deleted.
 4. Done: WinUI 3 app with seven pages, App.Core view models + tests, `EncryptedDataInfo`, `WindowsKeyStore.GetNames()`. UWP projects deleted.
 5. CI and releases on GitHub: `.github/workflows/ci.yml` and `release.yml`, `eng/Build-Release.ps1`, `eng/Test-PublishedApp.ps1`, NuGet package metadata. Finished by turning `main` into one fresh commit and pushing it to the user's private repo, only after the user's explicit OK.
 
@@ -37,9 +39,10 @@ Work one phase at a time on its own branch (`upgrade/phase-<n>-<topic>`) and sto
 
 - Changing an algorithm, mode, key/nonce/tag size, chunk size, default value, type tag, or any byte of data format v1 (`docs/format-v1.md`). A real format change means a new format version, never an edit to v1.
 - Adding, upgrading or removing a NuGet dependency (it must also work in Unity, see Platform rules).
-- Renaming or removing public types/members (the v2.0 API is published).
+- Renaming or removing public types/members (the API is published).
 - Deleting projects, files or folders; installing software (SDKs, workloads, tools).
 - Git: commit only when asked; push only when the user explicitly says so (nothing is pushed by default); never rewrite or force-update `main` (the one-time fresh start in step 5 was the user's explicit choice).
+- Pull request titles use Conventional Commits types: `feat`, `fix`, `chore`, `docs`, `ci`, `build`, `test`, `refactor`, with an optional scope, e.g. `feat(release): ...`. Descriptions follow `.github/pull_request_template.md`: Summary, Key points, How to test.
 - GitHub: never change repo visibility, secrets, settings or releases yourself. Creating releases is done only by pushing a tag, and only when asked.
 
 ## Cryptography rules (non-negotiable)
@@ -82,12 +85,13 @@ Work one phase at a time on its own branch (`upgrade/phase-<n>-<topic>`) and sto
 - `TestVectors.cs` holds the NIST/RFC vectors (copied from the official files) and the pinned format v1 vectors. Never regenerate the format vectors to make a failing test pass: a mismatch means the format changed.
 - `tests/AESCryptoManager.App.Tests` (net11.0-windows): view-model tests through in-memory fakes (`InMemoryKeyStore`, `FakePlatform`; no registry, no UI), plus `AppLaunchTests`, which starts the real debug build and checks its window (a window opens briefly during `dotnet test`).
 - App publish: `dotnet publish src/AESCryptoManager.App -c Release -r win-x64 --self-contained` (or `win-arm64`), about 175/190 MB. Before calling a publish good, run `./eng/Test-PublishedApp.ps1 -AppPath artifacts/publish/AESCryptoManager.App/release_win-x64/AESCryptoManager.App.exe`; the debug launch test can't catch publish-only problems.
+- Code signing rules (SignPath Foundation terms): sign **only** binaries built from this repo by the release workflow on GitHub-hosted runners, never third-party files (runtimes, BouncyCastle, CommunityToolkit, WebView2). Every signed file must have product name `AESCryptoManager`, company `Jose Luis Guerra Infante` and the release version as product version: `Directory.Build.props` sets them, tests guard them (`FileMetadata_NamesTheProduct`, `TheAppsOwnFiles_CarryTheProductMetadata`), and `.signpath/artifact-configuration.xml` enforces them. A new binary to ship means updating that XML (and SignPath's copy), `release.yml`'s signature check, and README's "Code signing policy". Keep that README section (SignPath's exact attribution, roles, privacy sentence) and the release-notes link to it; both are SignPath requirements.
 - Release: `./eng/Build-Release.ps1 -Version <semver>` builds, tests, publishes, launch-checks and packages everything into `artifacts/release/`. The release workflow only calls this script, so test changes to the release locally with it. Workflows can't run locally: keep their logic in `eng/` scripts.
 - Tests write only under a unique folder in `Path.GetTempPath()` (`TempDirectory`) and delete it afterwards. Never write under the `C:\` root and never touch the registry, except `WindowsKeyStoreTests`, which uses a unique `HKCU\Software\AESCryptoManager.Tests-<guid>` key and deletes it.
 - Every bug fix ships with a test that fails without the fix. For crypto changes, also check that the tests have teeth: break the code on purpose and confirm the right tests fail.
 - A phase is done only when the build has 0 warnings and every test passes, with none Inconclusive on this machine. Report the actual command output; never claim green without running it.
 
-## Known bugs in the legacy code (each has a regression test in v2.0)
+## Known bugs in the legacy code (each has a regression test)
 
 - Key wiping cleared `Length * 2` bytes past the end of the key → `EncryptionKeyTests.Dispose_WipesExactlyTheKeyBytes_AndNothingElse`.
 - `Parallel.ForEach` shared a cipher transform and a `List<T>` across threads → `MessageTests.ConcurrentUse_IsSafe`.
@@ -95,10 +99,10 @@ Work one phase at a time on its own branch (`upgrade/phase-<n>-<topic>`) and sto
 - "Delete original file" deleted the whole input folder → `FileTests.FileApis_TouchOnlyTheirDestination`.
 - `RegistryManager` stored raw keys as plain text → `WindowsKeyStoreTests.StoredValue_IsNotThePlainKey`.
 - Fixed IV and CBC without a MAC → `MessageTests.Encrypt_SamePlaintextTwice_UsesDifferentNonces`, `MessageTests.Decrypt_DetectsEveryFlippedBit`.
-- XML docs gave wrong buffer sizes ("1 MB = 100000") → v2.0 docs use exact KiB sizes.
+- XML docs gave wrong buffer sizes ("1 MB = 100000") → the new docs use exact KiB sizes.
 
 ## Housekeeping
 
 - Code, comments, XML docs and commit messages are in English.
 - Don't edit `.idea/`, `.vs/`, `packages/`, `TestResults/`, `artifacts/`, `bin/` or `obj/`. (`packages/` and `TestResults/` are leftovers of the old 2018 tooling; deleting them is the user's call.)
-- `AESCryptoManager/Dolphin Splendidus.pfx` is on disk but gitignored (the only file in that folder; what to do with it is the user's call). The UWP temporary test certificate was deleted with the UWP projects in step 4, with the user's approval. Never commit keys or certificates, never print their contents, and never delete them without asking.
+- Certificates and key files (`*.pfx`, `*.snk`) are gitignored. A local developer certificate may exist on disk outside the source folders: never commit keys or certificates, never print their contents, and never delete them without asking.

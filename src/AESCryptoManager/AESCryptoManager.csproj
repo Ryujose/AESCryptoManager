@@ -12,10 +12,6 @@
     <RootNamespace>AESCryptoManager</RootNamespace>
     <GenerateDocumentationFile>true</GenerateDocumentationFile>
 
-    <Version>2.0.0-alpha.1</Version>
-    <Authors>Dolphin Splendidus</Authors>
-    <Company>Dolphin Splendidus</Company>
-    <Copyright>Copyright © 2016-2026 Jose Luis Guerra Infante</Copyright>
     <Description>AES-256-GCM encryption for bytes, text, typed values, streams and files, for modern .NET and Unity.</Description>
 
     <!-- NuGet package (eng/Build-Release.ps1). -->

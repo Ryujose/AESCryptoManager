@@ -22,7 +22,6 @@
     <EnableMsixTooling>true</EnableMsixTooling>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <IsPackable>false</IsPackable>
-    <Version>2.0.0-alpha.1</Version>
   </PropertyGroup>
 
   <ItemGroup>

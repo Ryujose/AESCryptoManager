@@ -13,7 +13,7 @@
     .github/workflows/release.yml runs exactly this script; it runs the same way locally.
 
 .EXAMPLE
-    ./eng/Build-Release.ps1 -Version 2.0.0-beta.1
+    ./eng/Build-Release.ps1 -Version 1.0.0-beta.1
 #>
 param(
     [Parameter(Mandatory)]
@@ -66,10 +66,7 @@ try {
     Invoke-Dotnet pack src/AESCryptoManager/AESCryptoManager.csproj -c Release "-p:Version=$Version" -o $output -nologo
 
     Write-Host '== Checksums'
-    Get-ChildItem $output -File |
-        Sort-Object Name |
-        ForEach-Object { '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name } |
-        Set-Content (Join-Path $output 'SHA256SUMS.txt')
+    & (Join-Path $PSScriptRoot 'Write-Checksums.ps1') -Directory $output
 
     Get-ChildItem $output -File | ForEach-Object { '{0,-48} {1,8:N1} MB' -f $_.Name, ($_.Length / 1MB) }
 }

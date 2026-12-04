@@ -1,21 +1,37 @@
-# Push a tag like v2.0.0 (or v2.0.0-beta.1, published as a pre-release) to build, test and
-# publish a GitHub Release with the app zips, the Unity zip, the NuGet package and checksums.
-# The nuget.org push runs only once a NUGET_API_KEY secret exists (planned for when the repo is public).
+# Builds, tests and publishes a GitHub Release with the app zips, the Unity zip, the NuGet package and
+# checksums. Versions come only from here; every other build is 0.0.0-dev. Two ways to release:
+#   - Actions → Release → Run workflow (on main), type the version, e.g. 1.0.0. The workflow creates the tag v1.0.0.
+#   - Or push a tag yourself: git tag v1.0.0 && git push origin v1.0.0
+# A version with a suffix (1.1.0-beta.1) is published as a pre-release.
+#
+# Code signing (SignPath Foundation) runs only once the SIGNPATH_API_TOKEN secret exists, plus the
+# repository variables SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG and SIGNPATH_POLICY_SLUG.
+# The workflow then waits until the signing request is approved in SignPath (up to an hour).
+# Without the secret, releases are published unsigned.
+#
+# The nuget.org push runs only once a NUGET_API_KEY secret exists.
 name: Release
 
 on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to release, e.g. 1.0.0 or 1.1.0-beta.1 (creates the tag v<version> on main)'
+        required: true
+        type: string
   push:
     tags: ['v*']
 
 permissions:
-  contents: write # create the GitHub Release
+  contents: write # create the tag and the GitHub Release
+  actions: read   # let SignPath fetch the uploaded artifact
 
 jobs:
   release:
     runs-on: windows-latest
-    timeout-minutes: 60
+    timeout-minutes: 120
     env:
-      TAG: ${{ github.ref_name }}
+      SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
       NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
     steps:
       - uses: actions/checkout@v7
@@ -24,19 +40,98 @@ jobs:
         with:
           global-json-file: global.json
 
+      - name: Version
+        id: version
+        shell: pwsh
+        env:
+          EVENT: ${{ github.event_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+          REF: ${{ github.ref }}
+          REF_NAME: ${{ github.ref_name }}
+        run: |
+          if ($env:EVENT -eq 'workflow_dispatch') {
+            if ($env:REF -ne 'refs/heads/main') { throw 'Run releases from the main branch.' }
+            $version = $env:INPUT_VERSION.Trim().TrimStart('v')
+          }
+          else {
+            $version = $env:REF_NAME.Substring(1)
+          }
+          if ($version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z][0-9A-Za-z.-]*)?$') {
+            throw "'$version' isn't a version like 1.0.0 or 1.1.0-beta.1."
+          }
+          $tag = "v$version"
+          if ($env:EVENT -eq 'workflow_dispatch') {
+            git ls-remote --exit-code --tags origin "refs/tags/$tag" | Out-Null
+            if ($LASTEXITCODE -eq 0) { throw "The tag $tag already exists; choose a new version." }
+            $global:LASTEXITCODE = 0
+          }
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "tag=$tag" >> $env:GITHUB_OUTPUT
+          "Releasing $version as $tag"
+
       - name: Build, test and package
         shell: pwsh
-        run: ./eng/Build-Release.ps1 -Version $env:TAG.Substring(1)
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./eng/Build-Release.ps1 -Version $env:VERSION
 
+      - name: Upload the files to sign
+        id: upload-unsigned
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-release
+          if-no-files-found: error
+          path: |
+            artifacts/release/AESCryptoManager.App-*.zip
+            artifacts/release/AESCryptoManager-*-unity.zip
+
+      - name: Sign with SignPath (approve the request in SignPath)
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          output-artifact-directory: artifacts/signed
+          parameters: |
+            version: ${{ toJSON(steps.version.outputs.version) }}
+
+      - name: Use the signed files and verify them
+        if: ${{ env.SIGNPATH_API_TOKEN != '' }}
+        shell: pwsh
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          Copy-Item artifacts/signed/*.zip artifacts/release -Force
+          $app = 'AESCryptoManager.App.exe', 'AESCryptoManager.App.dll', 'AESCryptoManager.App.Core.dll', 'AESCryptoManager.dll'
+          foreach ($runtime in 'win-x64', 'win-arm64') {
+            ./eng/Test-Signatures.ps1 -ZipPath "artifacts/release/AESCryptoManager.App-$env:VERSION-$runtime.zip" -FileNames $app
+          }
+          ./eng/Test-Signatures.ps1 -ZipPath "artifacts/release/AESCryptoManager-$env:VERSION-unity.zip" -FileNames AESCryptoManager.dll
+          Expand-Archive "artifacts/release/AESCryptoManager.App-$env:VERSION-win-x64.zip" artifacts/signed-app
+          ./eng/Test-PublishedApp.ps1 -AppPath artifacts/signed-app/AESCryptoManager.App.exe
+          ./eng/Write-Checksums.ps1
+
+      # Creates the tag too when the run came from "Run workflow". A tag created with the workflow's
+      # token doesn't start another run, so there is never a second release.
       - name: Create the GitHub Release
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+          VERSION: ${{ steps.version.outputs.version }}
+          POLICY_URL: ${{ github.server_url }}/${{ github.repository }}#code-signing-policy
         run: |
-          $version = $env:TAG.Substring(1)
-          $preRelease = if ($version.Contains('-')) { @('--prerelease') } else { @() }
+          $preRelease = if ($env:VERSION.Contains('-')) { @('--prerelease') } else { @() }
+          $signing = if ($env:SIGNPATH_API_TOKEN) { 'Signed builds; see the' } else { 'This release is not code-signed; see the' }
+          $notes = "$signing [code signing policy]($env:POLICY_URL)."
           $files = (Get-ChildItem artifacts/release -File).FullName
-          gh release create $env:TAG @files --title "AESCryptoManager $version" --generate-notes @preRelease
+          gh release create $env:TAG @files --target $env:GITHUB_SHA --title "AESCryptoManager $env:VERSION" --notes $notes --generate-notes @preRelease
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Push to nuget.org
