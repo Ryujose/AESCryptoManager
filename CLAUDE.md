@@ -42,6 +42,7 @@ Work one phase at a time on its own branch (`upgrade/phase-<n>-<topic>`) and sto
 - Renaming or removing public types/members (the API is published).
 - Deleting projects, files or folders; installing software (SDKs, workloads, tools).
 - Git: commit only when asked; push only when the user explicitly says so (nothing is pushed by default); never rewrite or force-update `main` (the one-time fresh start in step 5 was the user's explicit choice).
+- Pull request titles use Conventional Commits types: `feat`, `fix`, `chore`, `docs`, `ci`, `build`, `test`, `refactor`, with an optional scope, e.g. `feat(release): ...`. Descriptions follow `.github/pull_request_template.md`: Summary, Key points, How to test.
 - GitHub: never change repo visibility, secrets, settings or releases yourself. Creating releases is done only by pushing a tag, and only when asked.
 
 ## Cryptography rules (non-negotiable)
