@@ -17,13 +17,14 @@ public sealed partial class MainWindow : Window
     {
         var platform = new WinUiPlatformServices(this);
         KeySession = new KeySession(new WindowsKeyStoreAdapter());
+        var memoryBuffer = new MemoryBufferViewModel(new RegistrySettingsStore());
         _pages = new Dictionary<string, Page>(StringComparer.Ordinal)
         {
             ["Text"] = new TextPage { ViewModel = new TextViewModel(KeySession, platform) },
             ["Values"] = new ValuesPage { ViewModel = new ValuesViewModel(KeySession) },
-            ["Files"] = new FilesPage { ViewModel = new FilesViewModel(KeySession, platform, platform) },
-            ["Batch"] = new BatchPage { ViewModel = new BatchViewModel(KeySession, platform, platform) },
-            ["Log"] = new LogPage { ViewModel = new LogViewModel(KeySession, platform, LogViewModel.DefaultLogPath) },
+            ["Files"] = new FilesPage { ViewModel = new FilesViewModel(KeySession, memoryBuffer, platform, platform) },
+            ["Batch"] = new BatchPage { ViewModel = new BatchViewModel(KeySession, memoryBuffer, platform, platform) },
+            ["Log"] = new LogPage { ViewModel = new LogViewModel(KeySession, memoryBuffer, platform, LogViewModel.DefaultLogPath) },
             ["Inspect"] = new InspectPage { ViewModel = new InspectViewModel(platform) },
             ["Keys"] = new KeysPage { ViewModel = new KeysViewModel(KeySession, platform, platform) },
         };

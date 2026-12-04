@@ -42,6 +42,16 @@ internal sealed class InMemoryKeyStore : IKeyStore
     public byte[] RawKey(string name) => _keys[name];
 }
 
+/// <summary>Preferences in memory, so view-model tests never touch the registry.</summary>
+internal sealed class InMemorySettingsStore : ISettingsStore
+{
+    public Dictionary<string, string> Values { get; } = new(StringComparer.Ordinal);
+
+    public string? Get(string name) => Values.GetValueOrDefault(name);
+
+    public void Set(string name, string value) => Values[name] = value;
+}
+
 /// <summary>Scripted pickers, a recording clipboard and confirmation dialogs with a preset answer.</summary>
 internal sealed class FakePlatform : IFileDialogService, IClipboardService, IDialogService
 {

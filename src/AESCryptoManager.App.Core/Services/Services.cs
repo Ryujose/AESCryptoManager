@@ -38,6 +38,18 @@ public interface IDialogService
     Task<bool> ConfirmAsync(string title, string message, string confirmButtonText);
 }
 
+/// <summary>
+/// The app's preferences, such as the memory buffer size; never keys. RegistrySettingsStore in the app
+/// (HKCU\Software\AESCryptoManager\App\Settings); in memory in tests.
+/// </summary>
+public interface ISettingsStore
+{
+    /// <summary>The saved value, or null if there is none.</summary>
+    string? Get(string name);
+
+    void Set(string name, string value);
+}
+
 /// <summary>The app's keys, in the current user's registry under HKCU\Software\AESCryptoManager\App, protected with DPAPI.</summary>
 public sealed class WindowsKeyStoreAdapter : IKeyStore
 {

@@ -14,9 +14,10 @@ public sealed partial class FilesViewModel : PageViewModel
     private readonly IFileDialogService _files;
     private readonly IDialogService _dialogs;
 
-    public FilesViewModel(KeySession keys, IFileDialogService files, IDialogService dialogs)
+    public FilesViewModel(KeySession keys, MemoryBufferViewModel memoryBuffer, IFileDialogService files, IDialogService dialogs)
     {
         _keys = keys;
+        MemoryBuffer = memoryBuffer;
         _files = files;
         _dialogs = dialogs;
         EncryptSourcePath = string.Empty;
@@ -24,6 +25,12 @@ public sealed partial class FilesViewModel : PageViewModel
         DecryptSourcePath = string.Empty;
         DecryptDestinationPath = string.Empty;
     }
+
+    /// <summary>The memory buffer shared by the Files, Batch and Log pages.</summary>
+    public MemoryBufferViewModel MemoryBuffer { get; }
+
+    /// <summary>Progress of the running encryption or decryption.</summary>
+    public TransferProgress Progress { get; } = new();
 
     /// <summary>The file to encrypt.</summary>
     [ObservableProperty]
@@ -95,7 +102,8 @@ public sealed partial class FilesViewModel : PageViewModel
             return "Nothing was changed.";
         }
 
-        await _keys.UseAsync(crypto => crypto.EncryptFileAsync(source, destination, cancellationToken));
+        await Progress.TrackAsync(new FileInfo(source).Length, () => _keys.UseAsync(
+            crypto => crypto.EncryptFileAsync(source, destination, Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
         return $"Encrypted to {Path.GetFileName(destination)} with key \"{_keys.ActiveKeyName}\".";
     });
 
@@ -110,7 +118,8 @@ public sealed partial class FilesViewModel : PageViewModel
             return "Nothing was changed.";
         }
 
-        await _keys.UseAsync(crypto => crypto.DecryptFileAsync(source, destination, cancellationToken));
+        await Progress.TrackAsync(new FileInfo(source).Length, () => _keys.UseAsync(
+            crypto => crypto.DecryptFileAsync(source, destination, Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
         return $"Decrypted to {Path.GetFileName(destination)}.";
     });
 

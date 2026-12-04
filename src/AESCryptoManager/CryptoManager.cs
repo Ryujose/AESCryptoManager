@@ -32,16 +32,35 @@ public sealed partial class CryptoManager
     /// <param name="key">The key. The manager doesn't take ownership of it.</param>
     /// <exception cref="ArgumentNullException"><paramref name="key"/> is null.</exception>
     public CryptoManager(EncryptionKey key)
-        : this(key, RandomSource.Secure)
+        : this(key, StreamingOptions.Default, RandomSource.Secure)
+    {
+    }
+
+    /// <summary>Creates a manager that encrypts and decrypts with <paramref name="key"/>, processing streams and files with <paramref name="options"/>.</summary>
+    /// <param name="key">The key. The manager doesn't take ownership of it.</param>
+    /// <param name="options">Buffer size and parallelism for streams and files; the encrypted bytes don't depend on them.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="key"/> or <paramref name="options"/> is null.</exception>
+    public CryptoManager(EncryptionKey key, StreamingOptions options)
+        : this(key, Guard.NotNull(options, nameof(options)), RandomSource.Secure)
     {
     }
 
     /// <summary>Test hook: lets tests replace the random source to reproduce exact outputs.</summary>
     internal CryptoManager(EncryptionKey key, RandomFill random)
+        : this(key, StreamingOptions.Default, random)
+    {
+    }
+
+    /// <summary>Test hook with options.</summary>
+    internal CryptoManager(EncryptionKey key, StreamingOptions options, RandomFill random)
     {
         _key = Guard.NotNull(key, nameof(key));
+        Options = options;
         _random = random;
     }
+
+    /// <summary>How streams and files are processed: buffer size and parallelism.</summary>
+    public StreamingOptions Options { get; }
 
     /// <summary>Encrypts bytes.</summary>
     /// <param name="plaintext">The data to encrypt.</param>

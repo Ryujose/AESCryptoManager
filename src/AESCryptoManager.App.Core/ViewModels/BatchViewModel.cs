@@ -23,9 +23,10 @@ public sealed partial class BatchViewModel : PageViewModel
     private readonly IFileDialogService _files;
     private readonly IDialogService _dialogs;
 
-    public BatchViewModel(KeySession keys, IFileDialogService files, IDialogService dialogs)
+    public BatchViewModel(KeySession keys, MemoryBufferViewModel memoryBuffer, IFileDialogService files, IDialogService dialogs)
     {
         _keys = keys;
+        MemoryBuffer = memoryBuffer;
         _files = files;
         _dialogs = dialogs;
         SourceFolder = string.Empty;
@@ -33,6 +34,9 @@ public sealed partial class BatchViewModel : PageViewModel
         SearchPattern = "*";
         IsEncryptMode = true;
     }
+
+    /// <summary>The memory buffer shared by the Files, Batch and Log pages.</summary>
+    public MemoryBufferViewModel MemoryBuffer { get; }
 
     [ObservableProperty]
     public partial string SourceFolder { get; set; }
@@ -48,11 +52,8 @@ public sealed partial class BatchViewModel : PageViewModel
     [ObservableProperty]
     public partial bool IsEncryptMode { get; set; }
 
-    [ObservableProperty]
-    public partial double ProgressValue { get; set; }
-
-    [ObservableProperty]
-    public partial double ProgressMaximum { get; set; }
+    /// <summary>Progress over all the files' bytes, with the file being processed.</summary>
+    public TransferProgress Progress { get; } = new();
 
     public ObservableCollection<BatchItemResult> Results { get; } = [];
 
@@ -110,25 +111,26 @@ public sealed partial class BatchViewModel : PageViewModel
 
         bool encrypt = IsEncryptMode;
         Results.Clear();
-        ProgressMaximum = files.Length;
-        ProgressValue = 0;
+        long[] sizes = files.Select(SizeOf).ToArray();
         int failures = 0;
-        await _keys.UseAsync(async crypto =>
+        await Progress.TrackAsync(sizes.Sum(), () => _keys.UseAsync(async crypto =>
         {
-            foreach (string file in files)
+            long offset = 0;
+            for (int i = 0; i < files.Length; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                string name = Path.GetFileName(file);
+                string name = Path.GetFileName(files[i]);
                 string target = Path.Combine(destination, encrypt ? EncryptedFileNames.ForEncrypted(name) : EncryptedFileNames.ForDecrypted(name));
+                Progress.Detail = $"File {i + 1} of {files.Length}: {name}";
                 try
                 {
                     if (encrypt)
                     {
-                        await crypto.EncryptFileAsync(file, target, cancellationToken);
+                        await crypto.EncryptFileAsync(files[i], target, Progress.Reporter(offset), cancellationToken);
                     }
                     else
                     {
-                        await crypto.DecryptFileAsync(file, target, cancellationToken);
+                        await crypto.DecryptFileAsync(files[i], target, Progress.Reporter(offset), cancellationToken);
                     }
 
                     Results.Add(new BatchItemResult(name, true, $"→ {Path.GetFileName(target)}"));
@@ -139,13 +141,26 @@ public sealed partial class BatchViewModel : PageViewModel
                     Results.Add(new BatchItemResult(name, false, exception.Message));
                 }
 
-                ProgressValue++;
+                offset += sizes[i];
             }
-        });
+        }, MemoryBuffer.CreateOptions()));
 
         string verb = encrypt ? "Encrypted" : "Decrypted";
         return failures == 0
             ? $"{verb} {files.Length} file(s)."
             : $"{verb} {files.Length - failures} of {files.Length} file(s); {failures} failed (see the list).";
     });
+
+    // A file that disappears or can't be read counts as empty here; processing it reports the real problem.
+    private static long SizeOf(string path)
+    {
+        try
+        {
+            return new FileInfo(path).Length;
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            return 0;
+        }
+    }
 }

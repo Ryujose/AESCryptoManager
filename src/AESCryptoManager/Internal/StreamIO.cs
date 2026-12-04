@@ -2,13 +2,13 @@ namespace AESCryptoManager.Internal;
 
 internal static class StreamIO
 {
-    /// <summary>Reads until <paramref name="buffer"/> is full or the stream ends; returns the bytes read.</summary>
-    internal static int ReadFully(Stream stream, byte[] buffer)
+    /// <summary>Reads until <paramref name="count"/> bytes are read or the stream ends; returns the bytes read.</summary>
+    internal static int ReadFully(Stream stream, byte[] buffer, int offset, int count)
     {
         int total = 0;
-        while (total < buffer.Length)
+        while (total < count)
         {
-            int read = stream.Read(buffer, total, buffer.Length - total);
+            int read = stream.Read(buffer, offset + total, count - total);
             if (read == 0)
             {
                 break;
@@ -20,12 +20,14 @@ internal static class StreamIO
         return total;
     }
 
-    internal static async Task<int> ReadFullyAsync(Stream stream, byte[] buffer, CancellationToken cancellationToken)
+    internal static int ReadFully(Stream stream, byte[] buffer) => ReadFully(stream, buffer, 0, buffer.Length);
+
+    internal static async Task<int> ReadFullyAsync(Stream stream, byte[] buffer, int offset, int count, CancellationToken cancellationToken)
     {
         int total = 0;
-        while (total < buffer.Length)
+        while (total < count)
         {
-            int read = await stream.ReadAsync(buffer.AsMemory(total), cancellationToken).ConfigureAwait(false);
+            int read = await stream.ReadAsync(buffer.AsMemory(offset + total, count - total), cancellationToken).ConfigureAwait(false);
             if (read == 0)
             {
                 break;
@@ -36,4 +38,7 @@ internal static class StreamIO
 
         return total;
     }
+
+    internal static Task<int> ReadFullyAsync(Stream stream, byte[] buffer, CancellationToken cancellationToken) =>
+        ReadFullyAsync(stream, buffer, 0, buffer.Length, cancellationToken);
 }
