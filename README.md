@@ -110,8 +110,8 @@ automated tests yet.
   256 TB, a whole file; 16 MB by default). Pick a preset, or type a size in Bytes, KB, MB, GB or TB and add it to
   the presets; a size that isn't whole chunks is shown rounded, with a note saying why. The app uses every core,
   warns when a size could need more than the PC's memory, and remembers your choice;
-- follow long operations on Files, Batch and Log: percent, bytes done, speed and time left (and, in a batch,
-  which file is being processed);
+- follow long operations on Files, Batch and Log: percent, bytes done, speed, the buffer and threads in use, and
+  time left (and, in a batch, which file is being processed);
 - manage named keys, stored with DPAPI under `HKCU\Software\AESCryptoManager\App`. Keys can be exported and imported as Base64, so the game and the app can share a key.
 
 ```

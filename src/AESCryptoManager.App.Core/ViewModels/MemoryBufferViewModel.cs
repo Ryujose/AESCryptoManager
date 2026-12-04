@@ -110,7 +110,7 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
     public bool HasSizeNote => SizeNote.Length > 0;
 
     /// <summary>Threads that work at once: one per 64 KB chunk in the buffer, at most one per core.</summary>
-    public int Threads => (int)Math.Min(_processorCount, BufferSize / Chunk);
+    public int Threads => ThreadsFor(BufferSize, _processorCount);
 
     public string Header => $"Memory buffer: {ByteSizes.Exact(BufferSize)}";
 
@@ -125,6 +125,9 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
             : string.Empty;
 
     public bool HasMemoryWarning => MemoryWarning.Length > 0;
+
+    /// <summary>Threads that work at once on a buffer: one per 64 KB chunk in it, at most <paramref name="maxThreads"/>.</summary>
+    public static int ThreadsFor(long bufferSize, int maxThreads) => (int)Math.Min(maxThreads, bufferSize / Chunk);
 
     /// <summary>The options for one operation, with the current size and all cores.</summary>
     public StreamingOptions CreateOptions() => new(BufferSize, _processorCount);

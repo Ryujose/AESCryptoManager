@@ -102,8 +102,9 @@ public sealed partial class FilesViewModel : PageViewModel
             return "Nothing was changed.";
         }
 
-        await Progress.TrackAsync(new FileInfo(source).Length, () => _keys.UseAsync(
-            crypto => crypto.EncryptFileAsync(source, destination, Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
+        StreamingOptions options = MemoryBuffer.CreateOptions();
+        await Progress.TrackAsync(new FileInfo(source).Length, options, () => _keys.UseAsync(
+            crypto => crypto.EncryptFileAsync(source, destination, Progress.Reporter(), cancellationToken), options));
         return $"Encrypted to {Path.GetFileName(destination)} with key \"{_keys.ActiveKeyName}\".";
     });
 
@@ -118,8 +119,9 @@ public sealed partial class FilesViewModel : PageViewModel
             return "Nothing was changed.";
         }
 
-        await Progress.TrackAsync(new FileInfo(source).Length, () => _keys.UseAsync(
-            crypto => crypto.DecryptFileAsync(source, destination, Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
+        StreamingOptions options = MemoryBuffer.CreateOptions();
+        await Progress.TrackAsync(new FileInfo(source).Length, options, () => _keys.UseAsync(
+            crypto => crypto.DecryptFileAsync(source, destination, Progress.Reporter(), cancellationToken), options));
         return $"Decrypted to {Path.GetFileName(destination)}.";
     });
 
