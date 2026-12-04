@@ -4,7 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace AESCryptoManager.App.ViewModels;
 
-/// <summary>Files page: encrypt or decrypt one file, asynchronously and cancellable.</summary>
+/// <summary>
+/// Files page: encrypt or decrypt one file, asynchronously and cancellable. Encryption and decryption
+/// have separate inputs, so one can never act on the other's files by accident.
+/// </summary>
 public sealed partial class FilesViewModel : PageViewModel
 {
     private readonly KeySession _keys;
@@ -16,41 +19,78 @@ public sealed partial class FilesViewModel : PageViewModel
         _keys = keys;
         _files = files;
         _dialogs = dialogs;
-        SourcePath = string.Empty;
-        DestinationPath = string.Empty;
+        EncryptSourcePath = string.Empty;
+        EncryptDestinationPath = string.Empty;
+        DecryptSourcePath = string.Empty;
+        DecryptDestinationPath = string.Empty;
     }
 
+    /// <summary>The file to encrypt.</summary>
     [ObservableProperty]
-    public partial string SourcePath { get; set; }
+    public partial string EncryptSourcePath { get; set; }
 
+    /// <summary>Where to save the encrypted file.</summary>
     [ObservableProperty]
-    public partial string DestinationPath { get; set; }
+    public partial string EncryptDestinationPath { get; set; }
+
+    /// <summary>The encrypted file to decrypt.</summary>
+    [ObservableProperty]
+    public partial string DecryptSourcePath { get; set; }
+
+    /// <summary>Where to save the decrypted file.</summary>
+    [ObservableProperty]
+    public partial string DecryptDestinationPath { get; set; }
 
     [RelayCommand]
-    private async Task PickSourceAsync()
+    private async Task PickEncryptSourceAsync()
     {
         if (await _files.PickOpenFileAsync() is { } path)
         {
-            SourcePath = path;
-            DestinationPath = EncryptedFileNames.Suggest(path);
+            EncryptSourcePath = path;
+            EncryptDestinationPath = EncryptedFileNames.SuggestForEncryption(path, File.Exists);
         }
     }
 
     [RelayCommand]
-    private async Task PickDestinationAsync()
+    private async Task PickEncryptDestinationAsync()
     {
-        string suggestion = Path.GetFileName(DestinationPath.Length > 0 ? DestinationPath : EncryptedFileNames.Suggest(SourcePath));
-        if (await _files.PickSaveFileAsync(suggestion) is { } path)
+        string suggestion = EncryptDestinationPath.Length > 0 ? EncryptDestinationPath
+            : EncryptSourcePath.Length > 0 ? EncryptedFileNames.SuggestForEncryption(EncryptSourcePath, File.Exists)
+            : "encrypted" + EncryptedFileNames.Extension;
+        if (await _files.PickSaveFileAsync(Path.GetFileName(suggestion)) is { } path)
         {
-            DestinationPath = path;
+            EncryptDestinationPath = path;
+        }
+    }
+
+    [RelayCommand]
+    private async Task PickDecryptSourceAsync()
+    {
+        if (await _files.PickOpenFileAsync() is { } path)
+        {
+            DecryptSourcePath = path;
+            DecryptDestinationPath = EncryptedFileNames.SuggestForDecryption(path, File.Exists);
+        }
+    }
+
+    [RelayCommand]
+    private async Task PickDecryptDestinationAsync()
+    {
+        string suggestion = DecryptDestinationPath.Length > 0 ? DecryptDestinationPath
+            : DecryptSourcePath.Length > 0 ? EncryptedFileNames.SuggestForDecryption(DecryptSourcePath, File.Exists)
+            : "decrypted";
+        if (await _files.PickSaveFileAsync(Path.GetFileName(suggestion)) is { } path)
+        {
+            DecryptDestinationPath = path;
         }
     }
 
     [RelayCommand]
     private Task EncryptAsync() => RunAsync(async cancellationToken =>
     {
-        (string source, string destination) = await ConfirmPathsAsync();
-        if (destination.Length == 0)
+        string source = RequireExistingFile(EncryptSourcePath, "a file to encrypt");
+        string destination = RequirePath(EncryptDestinationPath, "where to save the encrypted file");
+        if (!await ConfirmReplaceAsync(source, destination))
         {
             return "Nothing was changed.";
         }
@@ -62,8 +102,10 @@ public sealed partial class FilesViewModel : PageViewModel
     [RelayCommand]
     private Task DecryptAsync() => RunAsync(async cancellationToken =>
     {
-        (string source, string destination) = await ConfirmPathsAsync();
-        if (destination.Length == 0)
+        string source = RequireExistingFile(DecryptSourcePath, "an encrypted file");
+        RequireEncryptedFile(source);
+        string destination = RequirePath(DecryptDestinationPath, "where to save the decrypted file");
+        if (!await ConfirmReplaceAsync(source, destination))
         {
             return "Nothing was changed.";
         }
@@ -72,22 +114,45 @@ public sealed partial class FilesViewModel : PageViewModel
         return $"Decrypted to {Path.GetFileName(destination)}.";
     });
 
-    /// <summary>Validates both paths; returns an empty destination if the user declines replacing a file.</summary>
-    private async Task<(string Source, string Destination)> ConfirmPathsAsync()
+    private static string RequireExistingFile(string path, string whatToChoose)
     {
-        string source = RequirePath(SourcePath, "a file");
-        string destination = RequirePath(DestinationPath, "where to save the result");
-        if (!File.Exists(source))
+        string file = RequirePath(path, whatToChoose);
+        return File.Exists(file) ? file : throw new InputException($"{Path.GetFileName(file)} doesn't exist.");
+    }
+
+    /// <summary>
+    /// Explains a wrong choice instead of the generic decryption error. It reads only the file's
+    /// structure (like the Inspect page), never its contents.
+    /// </summary>
+    private static void RequireEncryptedFile(string path)
+    {
+        EncryptedDataInfo? info;
+        using (FileStream stream = File.OpenRead(path))
         {
-            throw new InputException($"{Path.GetFileName(source)} doesn't exist.");
+            EncryptedDataInfo.TryRead(stream, out info);
         }
 
-        if (File.Exists(destination)
-            && !await _dialogs.ConfirmAsync("Replace file?", $"{Path.GetFileName(destination)} already exists. Replace it?", "Replace"))
+        string name = Path.GetFileName(path);
+        switch (info?.Kind)
         {
-            return (source, string.Empty);
+            case null:
+                throw new InputException($"{name} isn't an encrypted file. Choose a file made by \"Encrypt a file\" (usually ending in {EncryptedFileNames.Extension}).");
+            case EncryptedDataKind.Message:
+                throw new InputException($"{name} holds encrypted text, not a file: decrypt it on the Text page.");
+            case EncryptedDataKind.Value:
+                throw new InputException($"{name} holds an encrypted value, not a file: decrypt it on the Values page.");
+        }
+    }
+
+    /// <summary>True if <paramref name="destination"/> is free, or the user agrees to replace it.</summary>
+    private async Task<bool> ConfirmReplaceAsync(string source, string destination)
+    {
+        if (string.Equals(Path.GetFullPath(source), Path.GetFullPath(destination), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InputException("Save the result under a different name than the file itself.");
         }
 
-        return (source, destination);
+        return !File.Exists(destination)
+            || await _dialogs.ConfirmAsync("Replace file?", $"{Path.GetFileName(destination)} already exists. Replace it?", "Replace");
     }
 }

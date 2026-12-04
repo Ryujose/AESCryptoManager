@@ -91,7 +91,8 @@ dotnet publish src/AESCryptoManager.App -c Release -r win-x64 --self-contained  
 ```
 
 The output goes to `artifacts/publish/AESCryptoManager.App/release_win-x64/`. Start `AESCryptoManager.App.exe`.
-Encrypted files get the extension `.aesc`. The app needs the `net11.0-windows` library build, so don't set
+Encrypted files get the extension `.aesc`. The app never suggests overwriting an existing file: decrypting
+`photo.jpeg.aesc` next to the original `photo.jpeg` suggests `photo (decrypted).jpeg`. The app needs the `net11.0-windows` library build, so don't set
 `EnableWindowsKeyStore=false` when building it.
 
 ### Uninstalling the app

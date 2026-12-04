@@ -22,59 +22,93 @@ public sealed class FilesViewModelTests
     [TestCleanup]
     public void CleanUp() => _directory.Dispose();
 
+    // Regression: one shared pair of inputs meant Decrypt, right after Encrypt, acted on the original photo
+    // and offered to replace the .aesc; and decrypting next to the original suggested the original's name.
     [TestMethod]
-    public async Task PickingAFile_SuggestsTheDestination()
+    public async Task EncryptThenDecrypt_UseSeparateInputs_AndNeverReplaceTheOriginal()
     {
-        _platform.OpenFiles.Enqueue(@"C:\saves\slot1.json");
-        await _viewModel.PickSourceCommand.ExecuteAsync(null);
-        Assert.AreEqual(@"C:\saves\slot1.json.aesc", _viewModel.DestinationPath);
-
-        _platform.OpenFiles.Enqueue(@"C:\saves\slot1.json.aesc");
-        await _viewModel.PickSourceCommand.ExecuteAsync(null);
-        Assert.AreEqual(@"C:\saves\slot1.json", _viewModel.DestinationPath);
-    }
-
-    [TestMethod]
-    public async Task EncryptThenDecrypt_RestoresTheFile()
-    {
-        string original = Write("slot1.json", Data.Pattern(150_000));
-        _viewModel.SourcePath = original;
-        _viewModel.DestinationPath = _directory.PathOf("slot1.json.aesc");
+        string original = Write("WhatsApp Image 2026-12-01 at 21.59.37.jpeg", Data.Pattern(50_000));
+        _platform.OpenFiles.Enqueue(original);
+        await _viewModel.PickEncryptSourceCommand.ExecuteAsync(null);
         await _viewModel.EncryptCommand.ExecuteAsync(null);
         Assert.IsFalse(_viewModel.IsError, _viewModel.Status);
+        Assert.AreEqual(string.Empty, _viewModel.DecryptSourcePath, "Encrypting doesn't touch the decrypt inputs.");
 
-        _viewModel.SourcePath = _directory.PathOf("slot1.json.aesc");
-        _viewModel.DestinationPath = _directory.PathOf("slot1.copy.json");
+        _platform.OpenFiles.Enqueue(original + ".aesc");
+        await _viewModel.PickDecryptSourceCommand.ExecuteAsync(null);
+        Assert.AreEqual(_directory.PathOf("WhatsApp Image 2026-12-01 at 21.59.37 (decrypted).jpeg"), _viewModel.DecryptDestinationPath);
         await _viewModel.DecryptCommand.ExecuteAsync(null);
 
         Assert.IsFalse(_viewModel.IsError, _viewModel.Status);
-        Assert.IsTrue(File.ReadAllBytes(original).AsSpan().SequenceEqual(File.ReadAllBytes(_directory.PathOf("slot1.copy.json"))));
+        Assert.AreEqual(0, _platform.ConfirmTitles.Count, "Nothing should need replacing.");
+        Assert.IsTrue(Data.Pattern(50_000).AsSpan().SequenceEqual(File.ReadAllBytes(original)), "The original is untouched.");
+        Assert.IsTrue(Data.Pattern(50_000).AsSpan().SequenceEqual(File.ReadAllBytes(_viewModel.DecryptDestinationPath)));
+    }
+
+    [TestMethod]
+    public async Task PickingFiles_SuggestsFreeDestinations()
+    {
+        string original = Write("photo.jpeg", Data.Pattern(100));
+        Write("photo.jpeg.aesc", Data.Pattern(10));
+
+        _platform.OpenFiles.Enqueue(original);
+        await _viewModel.PickEncryptSourceCommand.ExecuteAsync(null);
+        _platform.OpenFiles.Enqueue(@"C:\saves\slot1.json.aesc");
+        await _viewModel.PickDecryptSourceCommand.ExecuteAsync(null);
+
+        Assert.AreEqual(_directory.PathOf("photo (2).jpeg.aesc"), _viewModel.EncryptDestinationPath);
+        Assert.AreEqual(@"C:\saves\slot1.json", _viewModel.DecryptDestinationPath);
+    }
+
+    [TestMethod]
+    public async Task DecryptingAFileThatIsNotEncrypted_SaysSo()
+    {
+        _viewModel.DecryptSourcePath = Write("photo.jpeg", Data.Pattern(100));
+        _viewModel.DecryptDestinationPath = _directory.PathOf("out.jpeg");
+
+        await _viewModel.DecryptCommand.ExecuteAsync(null);
+
+        Assert.IsTrue(_viewModel.IsError);
+        Assert.Contains("isn't an encrypted file", _viewModel.Status);
+        Assert.IsFalse(File.Exists(_viewModel.DecryptDestinationPath));
+    }
+
+    [TestMethod]
+    public async Task DecryptingEncryptedText_PointsToTheTextPage()
+    {
+        using EncryptionKey key = EncryptionKey.Generate();
+        _viewModel.DecryptSourcePath = Write("note.aesc", new CryptoManager(key).EncryptString("hi"));
+        _viewModel.DecryptDestinationPath = _directory.PathOf("note.txt");
+
+        await _viewModel.DecryptCommand.ExecuteAsync(null);
+
+        Assert.Contains("Text page", _viewModel.Status);
     }
 
     [TestMethod]
     public async Task ExistingDestination_IsReplacedOnlyAfterConfirmation()
     {
-        _viewModel.SourcePath = Write("slot1.json", Data.Pattern(100));
-        _viewModel.DestinationPath = Write("slot1.json.aesc", Encoding.UTF8.GetBytes("keep me"));
+        _viewModel.EncryptSourcePath = Write("slot1.json", Data.Pattern(100));
+        _viewModel.EncryptDestinationPath = Write("slot1.json.aesc", Encoding.UTF8.GetBytes("keep me"));
         _platform.ConfirmAnswer = false;
 
         await _viewModel.EncryptCommand.ExecuteAsync(null);
 
         CollectionAssert.AreEqual(new[] { "Replace file?" }, _platform.ConfirmTitles);
-        Assert.AreEqual("keep me", File.ReadAllText(_viewModel.DestinationPath));
+        Assert.AreEqual("keep me", File.ReadAllText(_viewModel.EncryptDestinationPath));
         Assert.AreEqual("Nothing was changed.", _viewModel.Status);
     }
 
     [TestMethod]
-    public async Task MissingPaths_AreExplained()
+    public async Task MissingOrSamePaths_AreExplained()
     {
         await _viewModel.EncryptCommand.ExecuteAsync(null);
-        Assert.AreEqual("Choose a file first.", _viewModel.Status);
+        Assert.AreEqual("Choose a file to encrypt first.", _viewModel.Status);
 
-        _viewModel.SourcePath = _directory.PathOf("missing.json");
-        _viewModel.DestinationPath = _directory.PathOf("out.aesc");
+        _viewModel.EncryptSourcePath = Write("a.json", Data.Pattern(10));
+        _viewModel.EncryptDestinationPath = _viewModel.EncryptSourcePath;
         await _viewModel.EncryptCommand.ExecuteAsync(null);
-        Assert.AreEqual("missing.json doesn't exist.", _viewModel.Status);
+        Assert.AreEqual("Save the result under a different name than the file itself.", _viewModel.Status);
     }
 
     private string Write(string name, byte[] content)
