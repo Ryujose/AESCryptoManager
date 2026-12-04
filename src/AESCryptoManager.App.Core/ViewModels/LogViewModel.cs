@@ -26,6 +26,9 @@ public sealed partial class LogViewModel : PageViewModel
     /// <summary>The memory buffer shared by the Files, Batch and Log pages.</summary>
     public MemoryBufferViewModel MemoryBuffer { get; }
 
+    /// <summary>Progress of adding to or reading a big log.</summary>
+    public TransferProgress Progress { get; } = new();
+
     /// <summary>The default log location: %LOCALAPPDATA%\AESCryptoManager\notes.aesc.</summary>
     public static string DefaultLogPath =>
         Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "AESCryptoManager", "notes" + EncryptedFileNames.Extension);
@@ -49,7 +52,9 @@ public sealed partial class LogViewModel : PageViewModel
         }
 
         string line = $"{_now().ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture)}  {text}";
-        await _keys.UseAsync(crypto => crypto.AppendLinesAsync(path, [line], cancellationToken), MemoryBuffer.CreateOptions());
+        long existingSize = File.Exists(path) ? new FileInfo(path).Length : 0;
+        await Progress.TrackAsync(existingSize, () => _keys.UseAsync(
+            crypto => crypto.AppendLinesAsync(path, [line], Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
         NewEntry = string.Empty;
         await ReloadAsync(path, cancellationToken);
         return $"Added. The log has {Entries.Count} entr{(Entries.Count == 1 ? "y" : "ies")}.";
@@ -81,7 +86,9 @@ public sealed partial class LogViewModel : PageViewModel
 
     private async Task ReloadAsync(string path, CancellationToken cancellationToken)
     {
-        string[] lines = await _keys.UseAsync(crypto => crypto.ReadAllLinesAsync(path, cancellationToken), MemoryBuffer.CreateOptions());
+        string[] lines = [];
+        await Progress.TrackAsync(new FileInfo(path).Length, async () => lines = await _keys.UseAsync(
+            crypto => crypto.ReadAllLinesAsync(path, Progress.Reporter(), cancellationToken), MemoryBuffer.CreateOptions()));
         Entries.Clear();
         foreach (string line in lines)
         {

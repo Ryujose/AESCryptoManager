@@ -40,7 +40,7 @@ using EncryptionKey saveKey = store.GetOrCreate("save-key");
 | `EncryptionKey` | `Generate`, `FromBytes`, `CopyTo`, `Dispose` |
 | `CryptoManager` | `Encrypt` / `Decrypt` (bytes), `EncryptString` / `DecryptString` |
 | | `EncryptValue` / `DecryptInt32`, `DecryptInt64`, `DecryptDouble`, `DecryptDecimal`, `DecryptBoolean`, `DecryptChar`, `DecryptByte`, `DecryptDateTime`, `DecryptByteArray` |
-| | `Encrypt` / `Decrypt` (streams), `EncryptFile` / `DecryptFile`, `AppendLines`, `ReadAllLines`, plus `Async` versions |
+| | `Encrypt` / `Decrypt` (streams), `EncryptFile` / `DecryptFile`, `AppendLines`, `ReadAllLines`, plus `Async` versions that can report progress (`IProgress<long>`) |
 | `StreamingOptions` | `BufferSize`, `MaxDegreeOfParallelism`, `Default`: how streams and files are processed (`new CryptoManager(key, options)`) |
 | `WindowsKeyStore` | `GetOrCreate`, `TryGet`, `Save`, `Delete` (Windows build only) |
 | `LibraryInfo` | `TargetFramework`: which build is loaded |
@@ -61,10 +61,22 @@ var crypto = new CryptoManager(key, new StreamingOptions(16 * 1024 * 1024, Envir
 await crypto.EncryptFileAsync("video.mp4", "video.mp4.aesc");
 ```
 
-The buffer can be 64 KiB to 1 GiB, rounded up to whole 64 KiB chunks. Memory use is about twice the buffer,
-whatever the file size. On a 24-core PC this was about 2.5 times faster than the default in memory
-(about 8 GB/s instead of 3 GB/s); with real files the disk is usually the limit. The encrypted bytes are
-identical with any options, so data written with one setting reads back with any other, Unity included.
+The buffer can be any size, rounded up to whole 64 KiB chunks (one chunk is the minimum: each chunk must be whole
+in memory so it can be verified before any of it is released); `StreamingOptions.MaximumBufferSize` (256 TiB, the
+most one stream can hold) means the whole stream at once. Memory is taken only as data arrives, in 4 MiB
+segments: never more than about twice the buffer, or twice the data if that is smaller. On a 24-core PC a 16 MiB
+buffer was about 2.5 times faster than the default in memory (about 8 GB/s instead of 3 GB/s); bigger buffers
+weren't faster, and with real files the disk is usually the limit. The encrypted bytes are identical with any
+options, so data written with one setting reads back with any other, Unity included.
+
+The async stream and file methods can report progress: the bytes of the source processed so far, about once per
+MiB and once at the end (then the source's size), from whichever thread is doing the work:
+
+```csharp
+long total = new FileInfo("save.dat").Length;
+var progress = new Progress<long>(bytes => loadingBar.value = (float)bytes / total); // e.g. a Unity Slider
+await crypto.DecryptFileAsync("save.dat", "save.json", progress);
+```
 
 ## Builds
 
@@ -94,9 +106,12 @@ automated tests yet.
 - encrypt text, typed values, single files or whole folders;
 - keep an encrypted notes log;
 - inspect encrypted data without the key;
-- choose how much memory Files, Batch and Log use at once ("Memory buffer", 64 KB to 1 GB, 16 MB by default).
-  Pick a preset, or type a size in Bytes, KB, MB or GB and add it to the presets. The app uses every core and
-  remembers your choice;
+- choose how much memory Files, Batch and Log use at once ("Memory buffer", from 64 KB, one encrypted chunk, up to
+  256 TB, a whole file; 16 MB by default). Pick a preset, or type a size in Bytes, KB, MB, GB or TB and add it to
+  the presets; a size that isn't whole chunks is shown rounded, with a note saying why. The app uses every core,
+  warns when a size could need more than the PC's memory, and remembers your choice;
+- follow long operations on Files, Batch and Log: percent, bytes done, speed and time left (and, in a batch,
+  which file is being processed);
 - manage named keys, stored with DPAPI under `HKCU\Software\AESCryptoManager\App`. Keys can be exported and imported as Base64, so the game and the app can share a key.
 
 ```

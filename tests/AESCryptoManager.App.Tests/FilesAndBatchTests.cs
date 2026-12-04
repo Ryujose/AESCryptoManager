@@ -166,7 +166,9 @@ public sealed class BatchViewModelTests
 
         Assert.AreEqual("Decrypted 3 file(s).", _viewModel.Status);
         Assert.IsTrue(Data.Pattern(70_000, seed: 1).AsSpan().SequenceEqual(File.ReadAllBytes(_directory.PathOf("decrypted", "b.json"))));
-        Assert.AreEqual(3.0, _viewModel.ProgressValue);
+        Assert.AreEqual(100.0, _viewModel.Progress.Percent, "Progress counts every byte of every file.");
+        Assert.IsFalse(_viewModel.Progress.IsVisible);
+        Assert.AreEqual(string.Empty, _viewModel.Progress.Detail);
     }
 
     [TestMethod]

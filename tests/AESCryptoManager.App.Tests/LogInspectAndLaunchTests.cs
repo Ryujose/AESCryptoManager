@@ -40,6 +40,8 @@ public sealed class LogViewModelTests
             new[] { "2026-12-04 09:15  Level 3 cleared", "2026-12-04 09:15  Found the secret door" },
             _viewModel.Entries.ToArray());
         Assert.AreEqual(string.Empty, _viewModel.NewEntry);
+        Assert.AreEqual(100.0, _viewModel.Progress.Percent, "Reading the log back reports every byte of it.");
+        Assert.IsFalse(_viewModel.Progress.IsVisible);
     }
 
     [TestMethod]

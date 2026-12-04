@@ -10,7 +10,7 @@
                  Text="Encrypt or decrypt one file of any size. The original is never changed, and a failed decryption never leaves a partial file behind." />
       <controls:MemoryBufferControl MemoryBuffer="{x:Bind ViewModel.MemoryBuffer}" />
 
-      <ProgressBar IsIndeterminate="True" Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+      <controls:TransferProgressControl Progress="{x:Bind ViewModel.Progress}" />
       <InfoBar IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False"
                Severity="{x:Bind app:Ui.Severity(ViewModel.IsError), Mode=OneWay}"
                Message="{x:Bind ViewModel.Status, Mode=OneWay}" />

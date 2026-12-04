@@ -4,35 +4,44 @@ namespace AESCryptoManager.Internal;
 
 /// <summary>
 /// Turns plaintext pushed into it into a format v1 stream on <c>destination</c> (see <see cref="StreamFormat"/>).
-/// Plaintext collects in a buffer of <see cref="StreamingOptions.BufferSize"/> bytes. A full buffer is sealed only
-/// once more data arrives, so the final chunk can carry the last-chunk flag; <see cref="Complete"/> seals the rest.
-/// The chunks of a buffer are sealed in parallel when the options allow it; the output is identical either way.
-/// Not thread-safe; one writer per stream.
+/// Plaintext collects in a buffer of <see cref="StreamingOptions.BufferSize"/> bytes, whose memory is taken only
+/// as data arrives (<see cref="ChunkSlots"/>). A full buffer is sealed only once more data arrives, so the final
+/// chunk can carry the last-chunk flag; <see cref="Complete"/> seals the rest. The chunks of a buffer are sealed in
+/// parallel when the options allow it; the output is identical either way. Not thread-safe; one writer per stream.
 /// </summary>
 internal sealed class EncryptingWriter : IDisposable
 {
+    private const int Chunk = StreamFormat.ChunkPlaintextSize;
+    private const int SealedChunk = StreamFormat.ChunkCiphertextSize;
+
     private readonly Stream _destination;
     private readonly StreamingOptions _options;
+    private readonly ProgressThrottle? _progress;
     private readonly byte[] _header = new byte[StreamFormat.HeaderSize];
     private readonly byte[] _chunkKey = new byte[AesGcmBackend.KeySize];
-    private readonly byte[] _plaintext;
-    private readonly byte[] _sealed;
-    private int _buffered;
+    private readonly ChunkSlots _plaintext;
+    private readonly ChunkSlots _sealed;
+    private long _buffered;
     private long _nextChunkIndex;
     private bool _headerWritten;
     private bool _completed;
 
-    internal EncryptingWriter(EncryptionKey key, Stream destination, RandomFill random, StreamingOptions options)
+    // progress receives the plaintext bytes encrypted and written so far; null for none.
+    internal EncryptingWriter(EncryptionKey key, Stream destination, RandomFill random, StreamingOptions options, ProgressThrottle? progress = null)
     {
         _destination = destination;
         _options = options;
-        _plaintext = new byte[options.BufferSize];
-        _sealed = new byte[options.ChunksPerBuffer * StreamFormat.ChunkCiphertextSize];
+        _progress = progress;
+        _plaintext = new ChunkSlots(Chunk, options.ChunksPerBuffer, options.ChunksPerSegment);
+        _sealed = new ChunkSlots(SealedChunk, options.ChunksPerBuffer, options.ChunksPerSegment);
         Header.Write(_header, PayloadKind.Stream);
         random(_header.AsSpan(StreamFormat.SaltOffset, StreamFormat.SaltSize));
         random(_header.AsSpan(StreamFormat.NoncePrefixOffset, StreamFormat.NoncePrefixSize));
         StreamFormat.DeriveChunkKey(key.Bytes, _header, _chunkKey);
     }
+
+    /// <summary>Plaintext bytes encrypted and written to the destination so far.</summary>
+    internal long PlaintextWritten { get; private set; }
 
     internal void Write(ReadOnlySpan<byte> data)
     {
@@ -47,13 +56,10 @@ internal sealed class EncryptingWriter : IDisposable
         {
             if (_buffered == _plaintext.Length)
             {
-                _destination.Write(SealBuffered(isFinal: false).Span);
+                WriteSealed(SealBuffered(isFinal: false));
             }
 
-            int count = Math.Min(data.Length, _plaintext.Length - _buffered);
-            data.Slice(0, count).CopyTo(_plaintext.AsSpan(_buffered));
-            _buffered += count;
-            data = data.Slice(count);
+            data = data.Slice(Append(data));
         }
     }
 
@@ -70,14 +76,10 @@ internal sealed class EncryptingWriter : IDisposable
         {
             if (_buffered == _plaintext.Length)
             {
-                ReadOnlyMemory<byte> sealedData = await SealBufferedAsync(isFinal: false, cancellationToken).ConfigureAwait(false);
-                await _destination.WriteAsync(sealedData, cancellationToken).ConfigureAwait(false);
+                await WriteSealedAsync(await SealBufferedAsync(isFinal: false, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
             }
 
-            int count = Math.Min(data.Length, _plaintext.Length - _buffered);
-            data.Span.Slice(0, count).CopyTo(_plaintext.AsSpan(_buffered));
-            _buffered += count;
-            data = data.Slice(count);
+            data = data.Slice(Append(data.Span));
         }
     }
 
@@ -89,53 +91,66 @@ internal sealed class EncryptingWriter : IDisposable
     internal void CopyFrom(Stream source)
     {
         Write(ReadOnlySpan<byte>.Empty);
-        var spare = new byte[StreamFormat.ChunkPlaintextSize];
+        byte[]? spare = null;
         try
         {
             while (true)
             {
-                _buffered += StreamIO.ReadFully(source, _plaintext, _buffered, _plaintext.Length - _buffered);
-                int extra = _buffered < _plaintext.Length ? 0 : StreamIO.ReadFully(source, spare);
+                if (!Fill(source))
+                {
+                    return;
+                }
+
+                spare ??= new byte[Chunk];
+                int extra = StreamIO.ReadFully(source, spare);
                 if (extra == 0)
                 {
                     return;
                 }
 
-                _destination.Write(SealBuffered(isFinal: false).Span);
-                spare.AsSpan(0, extra).CopyTo(_plaintext);
-                _buffered = extra;
+                WriteSealed(SealBuffered(isFinal: false));
+                Append(spare.AsSpan(0, extra));
             }
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(spare);
+            if (spare is not null)
+            {
+                CryptographicOperations.ZeroMemory(spare);
+            }
         }
     }
 
     internal async Task CopyFromAsync(Stream source, CancellationToken cancellationToken)
     {
         await WriteAsync(ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
-        var spare = new byte[StreamFormat.ChunkPlaintextSize];
+        byte[]? spare = null;
         try
         {
             while (true)
             {
-                _buffered += await StreamIO.ReadFullyAsync(source, _plaintext, _buffered, _plaintext.Length - _buffered, cancellationToken).ConfigureAwait(false);
-                int extra = _buffered < _plaintext.Length ? 0 : await StreamIO.ReadFullyAsync(source, spare, cancellationToken).ConfigureAwait(false);
+                if (!await FillAsync(source, cancellationToken).ConfigureAwait(false))
+                {
+                    return;
+                }
+
+                spare ??= new byte[Chunk];
+                int extra = await StreamIO.ReadFullyAsync(source, spare, cancellationToken).ConfigureAwait(false);
                 if (extra == 0)
                 {
                     return;
                 }
 
-                ReadOnlyMemory<byte> sealedData = await SealBufferedAsync(isFinal: false, cancellationToken).ConfigureAwait(false);
-                await _destination.WriteAsync(sealedData, cancellationToken).ConfigureAwait(false);
-                spare.AsSpan(0, extra).CopyTo(_plaintext);
-                _buffered = extra;
+                await WriteSealedAsync(await SealBufferedAsync(isFinal: false, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
+                Append(spare.AsSpan(0, extra));
             }
         }
         finally
         {
-            CryptographicOperations.ZeroMemory(spare);
+            if (spare is not null)
+            {
+                CryptographicOperations.ZeroMemory(spare);
+            }
         }
     }
 
@@ -143,20 +158,19 @@ internal sealed class EncryptingWriter : IDisposable
     internal void Complete()
     {
         Write(ReadOnlySpan<byte>.Empty);
-        _destination.Write(SealBuffered(isFinal: true).Span);
+        WriteSealed(SealBuffered(isFinal: true));
     }
 
     internal async Task CompleteAsync(CancellationToken cancellationToken)
     {
         await WriteAsync(ReadOnlyMemory<byte>.Empty, cancellationToken).ConfigureAwait(false);
-        ReadOnlyMemory<byte> sealedData = await SealBufferedAsync(isFinal: true, cancellationToken).ConfigureAwait(false);
-        await _destination.WriteAsync(sealedData, cancellationToken).ConfigureAwait(false);
+        await WriteSealedAsync(await SealBufferedAsync(isFinal: true, cancellationToken).ConfigureAwait(false), cancellationToken).ConfigureAwait(false);
     }
 
     public void Dispose()
     {
         CryptographicOperations.ZeroMemory(_chunkKey);
-        CryptographicOperations.ZeroMemory(_plaintext);
+        _plaintext.Wipe();
     }
 
     private void ThrowIfCompleted()
@@ -167,23 +181,64 @@ internal sealed class EncryptingWriter : IDisposable
         }
     }
 
+    /// <summary>Copies as much of <paramref name="data"/> as fits in the current segment of the buffer; returns the count.</summary>
+    private int Append(ReadOnlySpan<byte> data)
+    {
+        ArraySegment<byte> space = _plaintext.SpaceAt(_buffered);
+        int count = Math.Min(data.Length, space.Count);
+        data.Slice(0, count).CopyTo(space.AsSpan(0, count));
+        _buffered += count;
+        return count;
+    }
+
+    /// <summary>Reads into the buffer until it is full (true) or the source ends (false).</summary>
+    private bool Fill(Stream source)
+    {
+        while (_buffered < _plaintext.Length)
+        {
+            ArraySegment<byte> space = _plaintext.SpaceAt(_buffered);
+            int read = StreamIO.ReadFully(source, space.Array!, space.Offset, space.Count);
+            _buffered += read;
+            if (read < space.Count)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private async Task<bool> FillAsync(Stream source, CancellationToken cancellationToken)
+    {
+        while (_buffered < _plaintext.Length)
+        {
+            ArraySegment<byte> space = _plaintext.SpaceAt(_buffered);
+            int read = await StreamIO.ReadFullyAsync(source, space.Array!, space.Offset, space.Count, cancellationToken).ConfigureAwait(false);
+            _buffered += read;
+            if (read < space.Count)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     // With threads, seal off the caller's thread so an awaiting UI thread never does the work.
-    private async Task<ReadOnlyMemory<byte>> SealBufferedAsync(bool isFinal, CancellationToken cancellationToken) =>
+    private async Task<Sealed> SealBufferedAsync(bool isFinal, CancellationToken cancellationToken) =>
         _options.UsesParallelism
             ? await Task.Run(() => SealBuffered(isFinal), cancellationToken).ConfigureAwait(false)
             : SealBuffered(isFinal);
 
     /// <summary>
-    /// Seals the buffered plaintext as consecutive chunks into <c>_sealed</c>. Not final: the buffer is full and
-    /// more data follows, so every chunk is a full, non-last chunk. Final: the last chunk (possibly partial or
-    /// empty) carries the last-chunk flag.
+    /// Seals the buffered plaintext as consecutive chunks into the sealed buffer, which then holds the ciphertext as
+    /// one run of bytes. Not final: the buffer is full and more data follows, so every chunk is a full, non-last
+    /// chunk. Final: the last chunk (possibly partial or empty) carries the last-chunk flag.
     /// </summary>
-    private ReadOnlyMemory<byte> SealBuffered(bool isFinal)
+    private Sealed SealBuffered(bool isFinal)
     {
         ThrowIfCompleted();
-        int chunkCount = isFinal
-            ? Math.Max(1, (_buffered + StreamFormat.ChunkPlaintextSize - 1) / StreamFormat.ChunkPlaintextSize)
-            : _buffered / StreamFormat.ChunkPlaintextSize;
+        long chunkCount = isFinal ? Math.Max(1, (_buffered + Chunk - 1) / Chunk) : _buffered / Chunk;
 
         // Chunk indexes are 32-bit, and only the final chunk may use the very last one.
         if (_nextChunkIndex + chunkCount - (isFinal ? 1 : 0) > uint.MaxValue)
@@ -191,17 +246,20 @@ internal sealed class EncryptingWriter : IDisposable
             throw new InvalidOperationException("The data is too large to encrypt as one stream.");
         }
 
-        int total = isFinal
-            ? _buffered + (chunkCount * AesGcmBackend.TagSize)
-            : chunkCount * StreamFormat.ChunkCiphertextSize;
+        var result = new Sealed(
+            isFinal ? _buffered + (chunkCount * AesGcmBackend.TagSize) : chunkCount * SealedChunk,
+            _buffered);
 
+        // Allocate before sealing in parallel (an empty final chunk has no plaintext segment yet).
+        _plaintext.Reserve(chunkCount);
+        _sealed.Reserve(chunkCount);
         if (_options.UsesParallelism && chunkCount > 1)
         {
-            Parallel.For(0, chunkCount, new ParallelOptions { MaxDegreeOfParallelism = _options.MaxDegreeOfParallelism }, i => SealChunk(i, chunkCount, isFinal));
+            Parallel.For(0, chunkCount, _options.ParallelOptions, i => SealChunk(i, chunkCount, isFinal));
         }
         else
         {
-            for (int i = 0; i < chunkCount; i++)
+            for (long i = 0; i < chunkCount; i++)
             {
                 SealChunk(i, chunkCount, isFinal);
             }
@@ -211,15 +269,14 @@ internal sealed class EncryptingWriter : IDisposable
         _buffered = 0;
         _nextChunkIndex += chunkCount;
         _completed = isFinal;
-        return _sealed.AsMemory(0, total);
+        return result;
     }
 
-    private void SealChunk(int i, int chunkCount, bool isFinal)
+    private void SealChunk(long i, long chunkCount, bool isFinal)
     {
         bool isLastChunk = isFinal && i == chunkCount - 1;
-        int start = i * StreamFormat.ChunkPlaintextSize;
-        int length = isLastChunk ? _buffered - start : StreamFormat.ChunkPlaintextSize;
-        int output = i * StreamFormat.ChunkCiphertextSize;
+        int length = isLastChunk ? (int)(_buffered - (i * Chunk)) : Chunk;
+        Span<byte> output = _sealed.Slot(i);
 
         Span<byte> nonce = stackalloc byte[AesGcmBackend.NonceSize];
         StreamFormat.BuildNonce(
@@ -231,9 +288,51 @@ internal sealed class EncryptingWriter : IDisposable
         AesGcmBackend.Encrypt(
             _chunkKey,
             nonce,
-            _plaintext.AsSpan(start, length),
-            _sealed.AsSpan(output, length),
-            _sealed.AsSpan(output + length, AesGcmBackend.TagSize),
+            _plaintext.Slot(i).Slice(0, length),
+            output.Slice(0, length),
+            output.Slice(length, AesGcmBackend.TagSize),
             associatedData: default);
+    }
+
+    /// <summary>Writes the sealed buffer a segment at a time, reporting the plaintext each piece covers.</summary>
+    private void WriteSealed(Sealed result)
+    {
+        long position = 0;
+        long writtenBefore = PlaintextWritten;
+        while (position < result.Length)
+        {
+            ArraySegment<byte> piece = _sealed.PieceAt(position, result.Length - position);
+            _destination.Write(piece.Array!, piece.Offset, piece.Count);
+            position += piece.Count;
+            Advance(writtenBefore, position, result);
+        }
+    }
+
+    private async Task WriteSealedAsync(Sealed result, CancellationToken cancellationToken)
+    {
+        long position = 0;
+        long writtenBefore = PlaintextWritten;
+        while (position < result.Length)
+        {
+            ArraySegment<byte> piece = _sealed.PieceAt(position, result.Length - position);
+            await _destination.WriteAsync(piece.AsMemory(), cancellationToken).ConfigureAwait(false);
+            position += piece.Count;
+            Advance(writtenBefore, position, result);
+        }
+    }
+
+    // Pieces end on chunk boundaries, except the last one, which completes the buffer.
+    private void Advance(long writtenBefore, long sealedPosition, Sealed result)
+    {
+        PlaintextWritten = writtenBefore + (sealedPosition == result.Length ? result.Plaintext : sealedPosition / SealedChunk * Chunk);
+        _progress?.Update(PlaintextWritten);
+    }
+
+    /// <summary>A sealed buffer: its length in bytes, and the plaintext bytes it holds.</summary>
+    private readonly struct Sealed(long length, long plaintext)
+    {
+        public long Length { get; } = length;
+
+        public long Plaintext { get; } = plaintext;
     }
 }

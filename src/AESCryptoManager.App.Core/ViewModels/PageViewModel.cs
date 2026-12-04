@@ -72,6 +72,12 @@ public abstract partial class PageViewModel : ObservableObject
         {
             ShowResult($"Access denied: {exception.Message}", isError: true);
         }
+        catch (OutOfMemoryException)
+        {
+            // A buffer bigger than the memory Windows can give: the failed allocation is safe to recover from, and
+            // the library has already removed any partial output.
+            ShowResult("There isn't enough memory for this. Choose a smaller memory buffer and try again.", isError: true);
+        }
         finally
         {
             _cancellation = null;

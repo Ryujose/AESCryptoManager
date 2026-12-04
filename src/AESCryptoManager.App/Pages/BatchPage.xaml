@@ -37,8 +37,7 @@
         <Button Content="Cancel" Command="{x:Bind ViewModel.CancelCommand}" IsEnabled="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
       </StackPanel>
 
-      <ProgressBar Maximum="{x:Bind ViewModel.ProgressMaximum, Mode=OneWay}" Value="{x:Bind ViewModel.ProgressValue, Mode=OneWay}"
-                   Visibility="{x:Bind ViewModel.IsBusy, Mode=OneWay}" />
+      <controls:TransferProgressControl Progress="{x:Bind ViewModel.Progress}" />
       <InfoBar IsOpen="{x:Bind ViewModel.HasStatus, Mode=OneWay}" IsClosable="False"
                Severity="{x:Bind app:Ui.Severity(ViewModel.IsError), Mode=OneWay}"
                Message="{x:Bind ViewModel.Status, Mode=OneWay}" />

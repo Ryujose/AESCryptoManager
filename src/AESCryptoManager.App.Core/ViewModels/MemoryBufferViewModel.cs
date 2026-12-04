@@ -7,63 +7,72 @@ using CommunityToolkit.Mvvm.Input;
 namespace AESCryptoManager.App.ViewModels;
 
 /// <summary>One size in the memory buffer's preset list.</summary>
-public sealed class BufferPreset(int bytes, bool isCustom)
+public sealed class BufferPreset(long bytes, bool isCustom)
 {
-    public int Bytes { get; } = bytes;
+    public long Bytes { get; } = bytes;
 
     /// <summary>Added by the user (and removable), as opposed to built in.</summary>
     public bool IsCustom { get; } = isCustom;
 
     public string Label =>
-        MemoryBufferViewModel.Format(Bytes)
+        ByteSizes.Exact(Bytes)
         + (IsCustom ? "  (yours)" : Bytes == MemoryBufferViewModel.DefaultBufferSize ? "  (default)" : string.Empty);
+
+    /// <summary>The label: what screen readers announce for the item in the preset list.</summary>
+    public override string ToString() => Label;
 }
 
 /// <summary>
-/// The memory buffer shared by the Files, Batch and Log pages: how much of a file is held in memory at once.
-/// Its 64 KB chunks are encrypted on every core at the same time, memory use stays at about twice the buffer
-/// whatever the file size, and the encrypted bytes are the same with any setting. The size and the presets the
-/// user adds are remembered between runs. Sizes use 1 KB = 1024 bytes, like Windows Explorer.
+/// The memory buffer shared by the Files, Batch and Log pages: how much of a file is held in memory at once. Any
+/// size from 64 KB works, in whole 64 KB chunks (the unit of the encrypted format: each chunk must be whole in memory
+/// so it can be checked before any of it is released), up to 256 TB, the most one file can hold. A typed size that
+/// can't be used as is (below 64 KB, not whole chunks, above 256 TB) is replaced in the box by the size used, with
+/// <see cref="SizeNote"/> saying why. Memory is taken only as data arrives, so it never exceeds about twice the
+/// buffer or twice the file, whichever is smaller; a size beyond this PC's memory gets a warning, not a refusal.
+/// The 64 KB chunks are encrypted on every core at the same time, and the encrypted bytes are the same with any
+/// setting. The size and the presets the user adds are remembered between runs.
 /// </summary>
 public sealed partial class MemoryBufferViewModel : ObservableObject
 {
-    public const int DefaultBufferSize = 16 * Mebi;
+    public const long DefaultBufferSize = 16 * Mebi;
 
     internal const string SizeSetting = "MemoryBufferSize";
     internal const string PresetsSetting = "MemoryBufferPresets";
 
-    private const int Kibi = 1024;
-    private const int Mebi = 1024 * Kibi;
-    private const int Gibi = 1024 * Mebi;
+    private const long Kibi = 1024;
+    private const long Mebi = 1024 * Kibi;
+    private const long Gibi = 1024 * Mebi;
     private const int Chunk = StreamingOptions.MinimumBufferSize;
+    private const long Largest = StreamingOptions.MaximumBufferSize;
 
-    private static readonly int[] BuiltInSizes = [64 * Kibi, Mebi, 16 * Mebi, 64 * Mebi, 256 * Mebi, Gibi];
-    private static readonly long[] UnitSizes = [1, Kibi, Mebi, Gibi];
-    private static readonly string[] UnitNames = ["Bytes", "KB", "MB", "GB"];
+    private static readonly long[] BuiltInSizes = [64 * Kibi, Mebi, 16 * Mebi, 64 * Mebi, 256 * Mebi, Gibi];
 
     private readonly ISettingsStore _settings;
     private readonly int _processorCount;
+    private readonly long _physicalMemory;
     private bool _syncing;
-    private double _requestedBytes;
 
     /// <param name="settings">Where the size and the user's presets are remembered.</param>
     /// <param name="processorCount">How many threads may process chunks; all cores if null.</param>
-    public MemoryBufferViewModel(ISettingsStore settings, int? processorCount = null)
+    /// <param name="physicalMemory">This PC's memory in bytes, for the warning; measured if null.</param>
+    public MemoryBufferViewModel(ISettingsStore settings, int? processorCount = null, long? physicalMemory = null)
     {
         _settings = settings;
         _processorCount = Math.Max(1, processorCount ?? Environment.ProcessorCount);
+        _physicalMemory = physicalMemory ?? GC.GetGCMemoryInfo().TotalAvailableMemoryBytes;
         ValidationMessage = string.Empty;
+        SizeNote = string.Empty;
 
-        var custom = new HashSet<int>(LoadCustomPresets());
-        foreach (int size in BuiltInSizes.Concat(custom).Distinct().Order())
+        var custom = new HashSet<long>(LoadCustomPresets());
+        foreach (long size in BuiltInSizes.Concat(custom).Distinct().Order())
         {
             Presets.Add(new BufferPreset(size, custom.Contains(size)));
         }
 
-        ShowSize(TryParseSize(_settings.Get(SizeSetting)) ?? DefaultBufferSize, save: false);
+        Use(TryParseSize(_settings.Get(SizeSetting)) ?? DefaultBufferSize, showInBox: true, note: string.Empty);
     }
 
-    public IReadOnlyList<string> Units { get; } = UnitNames;
+    public IReadOnlyList<string> Units => ByteSizes.UnitNames;
 
     public ObservableCollection<BufferPreset> Presets { get; } = [];
 
@@ -71,7 +80,7 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
     [ObservableProperty]
     public partial double Amount { get; set; }
 
-    /// <summary>0 Bytes, 1 KB, 2 MB, 3 GB.</summary>
+    /// <summary>0 Bytes, 1 KB, 2 MB, 3 GB, 4 TB.</summary>
     [ObservableProperty]
     public partial int UnitIndex { get; set; }
 
@@ -80,44 +89,45 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
     [NotifyCanExecuteChangedFor(nameof(RemovePresetCommand))]
     public partial int SelectedPresetIndex { get; set; }
 
-    /// <summary>The size in use, in bytes: always a whole number of 64 KB chunks, from 64 KB to 1 GB.</summary>
+    /// <summary>The size in use, in bytes: always a whole number of 64 KB chunks, from 64 KB to 256 TB.</summary>
     [ObservableProperty]
-    [NotifyPropertyChangedFor(nameof(Header), nameof(Summary))]
+    [NotifyPropertyChangedFor(nameof(Header), nameof(Summary), nameof(Threads), nameof(MemoryWarning), nameof(HasMemoryWarning))]
     [NotifyCanExecuteChangedFor(nameof(AddPresetCommand))]
-    public partial int BufferSize { get; private set; }
+    public partial long BufferSize { get; private set; }
 
+    /// <summary>Shown when the box holds no size at all (empty, zero or negative).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasValidationMessage))]
     public partial string ValidationMessage { get; private set; }
 
     public bool HasValidationMessage => ValidationMessage.Length > 0;
 
-    /// <summary>Threads that work at once: one per 64 KB chunk in the buffer, at most one per core.</summary>
-    public int Threads => Math.Min(_processorCount, BufferSize / Chunk);
+    /// <summary>Why the size in use differs from the size typed (below 64 KB, not whole chunks, above 256 TB); empty otherwise.</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasSizeNote))]
+    public partial string SizeNote { get; private set; }
 
-    public string Header => $"Memory buffer: {Format(BufferSize)}";
+    public bool HasSizeNote => SizeNote.Length > 0;
+
+    /// <summary>Threads that work at once: one per 64 KB chunk in the buffer, at most one per core.</summary>
+    public int Threads => (int)Math.Min(_processorCount, BufferSize / Chunk);
+
+    public string Header => $"Memory buffer: {ByteSizes.Exact(BufferSize)}";
 
     public string Summary =>
-        $"Holds {Format(BufferSize)} of a file in memory at a time"
-        + (_requestedBytes != BufferSize ? " (rounded up to whole 64 KB chunks)" : string.Empty)
-        + $", encrypted on {Threads} thread{(Threads == 1 ? string.Empty : "s")}. Uses about {Format(2L * BufferSize)} of memory, whatever the file size.";
+        $"Holds up to {ByteSizes.Exact(BufferSize)} of a file in memory at a time, encrypted on {Threads} thread{(Threads == 1 ? string.Empty : "s")}. "
+        + $"Uses up to about {ByteSizes.Exact(2 * BufferSize)} of memory, and never more than about twice the file.";
+
+    /// <summary>A warning when the buffer could need more memory than this PC has; empty otherwise.</summary>
+    public string MemoryWarning =>
+        2 * BufferSize > _physicalMemory
+            ? $"Files this big could need more than this PC's {ByteSizes.Approximate(_physicalMemory)} of memory: Windows then uses the disk instead, which is much slower, and the operation stops with a message if even that runs out."
+            : string.Empty;
+
+    public bool HasMemoryWarning => MemoryWarning.Length > 0;
 
     /// <summary>The options for one operation, with the current size and all cores.</summary>
     public StreamingOptions CreateOptions() => new(BufferSize, _processorCount);
-
-    /// <summary>Sizes as the app shows them: the largest unit that divides the size exactly, e.g. "16 MB" or "1536 KB".</summary>
-    public static string Format(long bytes)
-    {
-        for (int unit = UnitSizes.Length - 1; unit > 0; unit--)
-        {
-            if (bytes >= UnitSizes[unit] && bytes % UnitSizes[unit] == 0)
-            {
-                return (bytes / UnitSizes[unit]).ToString(CultureInfo.InvariantCulture) + " " + UnitNames[unit];
-            }
-        }
-
-        return bytes.ToString(CultureInfo.InvariantCulture) + " Bytes";
-    }
 
     partial void OnAmountChanged(double value) => ApplyInput();
 
@@ -127,7 +137,8 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
     {
         if (!_syncing && value >= 0 && value < Presets.Count)
         {
-            ShowSize(Presets[value].Bytes, save: true);
+            Use(Presets[value].Bytes, showInBox: true, note: string.Empty);
+            Save();
         }
     }
 
@@ -154,7 +165,8 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
 
     private bool CanRemovePreset() => SelectedPresetIndex >= 0 && SelectedPresetIndex < Presets.Count && Presets[SelectedPresetIndex].IsCustom;
 
-    // The user typed a number or picked a unit: use it if it's in range, rounded up to whole chunks.
+    // The user typed a number or picked a unit. A size that can't be used as is becomes the nearest one that can,
+    // shown in the box so what is shown is what is used, with a note saying why.
     private void ApplyInput()
     {
         if (_syncing)
@@ -162,51 +174,70 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
             return;
         }
 
-        double bytes = UnitIndex >= 0 && UnitIndex < UnitSizes.Length ? Amount * UnitSizes[UnitIndex] : double.NaN;
-        if (double.IsNaN(bytes) || bytes < StreamingOptions.MinimumBufferSize || bytes > StreamingOptions.MaximumBufferSize)
+        double bytes = UnitIndex >= 0 && UnitIndex < ByteSizes.UnitBytes.Count ? Amount * ByteSizes.UnitBytes[UnitIndex] : double.NaN;
+        if (double.IsNaN(bytes) || bytes <= 0)
         {
-            ValidationMessage = "Choose a size from 64 KB to 1 GB.";
+            ValidationMessage = "Type a size, for example 16 MB.";
             return;
         }
 
-        ValidationMessage = string.Empty;
-        _requestedBytes = bytes;
-        BufferSize = (int)(Math.Ceiling(bytes / Chunk) * Chunk);
-        OnPropertyChanged(nameof(Summary));
-        SelectMatchingPreset();
-        _settings.Set(SizeSetting, BufferSize.ToString(CultureInfo.InvariantCulture));
+        if (bytes < Chunk)
+        {
+            Use(Chunk, showInBox: true, keepUnit: true, note: "64 KB is the smallest buffer: encrypted files are made of 64 KB chunks, and each chunk must be whole in memory so it can be checked before any of it is released.");
+        }
+        else if (bytes > Largest)
+        {
+            Use(Largest, showInBox: true, keepUnit: true, note: "256 TB is the largest buffer: it's the most one encrypted file can hold, so the whole file always fits.");
+        }
+        else
+        {
+            long size = (long)Math.Ceiling(bytes / Chunk) * Chunk;
+            bool rounded = size != bytes;
+            Use(size, showInBox: rounded, keepUnit: true, note: rounded ? $"Rounded up to {ByteSizes.Exact(size)}: the buffer holds whole 64 KB chunks." : string.Empty);
+        }
+
+        Save();
     }
 
-    // Shows a valid size in the number box with the largest unit that holds it exactly.
-    private void ShowSize(int bytes, bool save)
+    /// <summary>
+    /// Makes <paramref name="bytes"/> the size in use. If it is shown in the box, it keeps the user's unit when the size
+    /// is at least one of it (so the next number typed means what the user expects), and otherwise uses the largest
+    /// unit that holds it exactly.
+    /// </summary>
+    private void Use(long bytes, bool showInBox, string note, bool keepUnit = false)
     {
-        int unit = UnitSizes.Length - 1;
-        while (unit > 0 && bytes % UnitSizes[unit] != 0)
+        if (showInBox)
         {
-            unit--;
-        }
+            int unit = ByteSizes.UnitBytes.Count - 1;
+            while (unit > 0 && bytes % ByteSizes.UnitBytes[unit] != 0)
+            {
+                unit--;
+            }
 
-        _syncing = true;
-        try
-        {
-            UnitIndex = unit;
-            Amount = bytes / UnitSizes[unit];
-        }
-        finally
-        {
-            _syncing = false;
+            if (keepUnit && UnitIndex >= 0 && UnitIndex < ByteSizes.UnitBytes.Count && bytes >= ByteSizes.UnitBytes[UnitIndex])
+            {
+                unit = UnitIndex;
+            }
+
+            _syncing = true;
+            try
+            {
+                UnitIndex = unit;
+                Amount = (double)bytes / ByteSizes.UnitBytes[unit];
+            }
+            finally
+            {
+                _syncing = false;
+            }
         }
 
         ValidationMessage = string.Empty;
-        _requestedBytes = bytes;
+        SizeNote = note;
         BufferSize = bytes;
-        OnPropertyChanged(nameof(Summary));
         SelectMatchingPreset();
-        if (save)
-        {
-            _settings.Set(SizeSetting, bytes.ToString(CultureInfo.InvariantCulture));
-        }
     }
+
+    private void Save() => _settings.Set(SizeSetting, BufferSize.ToString(CultureInfo.InvariantCulture));
 
     private void SelectMatchingPreset()
     {
@@ -221,20 +252,20 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
         }
     }
 
-    private IEnumerable<int> LoadCustomPresets() =>
+    private IEnumerable<long> LoadCustomPresets() =>
         (_settings.Get(PresetsSetting) ?? string.Empty)
             .Split(';', StringSplitOptions.RemoveEmptyEntries)
             .Select(TryParseSize)
-            .OfType<int>()
+            .OfType<long>()
             .Where(size => !BuiltInSizes.Contains(size));
 
     private void SavePresets() =>
         _settings.Set(PresetsSetting, string.Join(';', Presets.Where(preset => preset.IsCustom).Select(preset => preset.Bytes.ToString(CultureInfo.InvariantCulture))));
 
     // Saved values are trusted only if they are sizes this app could have saved.
-    private static int? TryParseSize(string? text) =>
-        int.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out int size)
-        && size >= StreamingOptions.MinimumBufferSize && size <= StreamingOptions.MaximumBufferSize && size % Chunk == 0
+    private static long? TryParseSize(string? text) =>
+        long.TryParse(text, NumberStyles.None, CultureInfo.InvariantCulture, out long size)
+        && size >= Chunk && size <= Largest && size % Chunk == 0
             ? size
             : null;
 }

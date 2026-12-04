@@ -8,7 +8,7 @@
             AutomationProperties.Name="{x:Bind MemoryBuffer.Header, Mode=OneWay}">
     <StackPanel Spacing="10">
       <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                 Text="How much of a file is held in memory at once. Its 64 KB chunks are encrypted on all cores at the same time, so a bigger buffer can be faster on a fast disk; memory use stays at about twice the buffer, even for files far bigger than your memory. Encrypted files are identical with any setting. 1 KB = 1024 bytes." />
+                 Text="How much of a file is held in memory at once, from 64 KB (one encrypted chunk) up to 256 TB (a whole file), in whole 64 KB chunks. The chunks are encrypted on all cores at the same time, so a bigger buffer can be faster on a fast disk, up to a point. Memory is taken only as the file is read: never more than about twice the buffer or twice the file, so files far bigger than your memory are fine. Encrypted files are identical with any setting. 1 KB = 1024 bytes." />
       <StackPanel Orientation="Horizontal" Spacing="8">
         <ComboBox Header="Preset" MinWidth="180" PlaceholderText="Custom size"
                   ItemsSource="{x:Bind MemoryBuffer.Presets, Mode=OneWay}"
@@ -27,7 +27,13 @@
         <Button Content="Add to presets" VerticalAlignment="Bottom" Command="{x:Bind MemoryBuffer.AddPresetCommand, Mode=OneWay}" />
         <Button Content="Remove preset" VerticalAlignment="Bottom" Command="{x:Bind MemoryBuffer.RemovePresetCommand, Mode=OneWay}" />
       </StackPanel>
+      <!-- Why the box now shows a different size than the one typed. -->
+      <InfoBar IsOpen="{x:Bind MemoryBuffer.HasSizeNote, Mode=OneWay}" IsClosable="False" Severity="Informational"
+               Message="{x:Bind MemoryBuffer.SizeNote, Mode=OneWay}" />
       <TextBlock TextWrapping="Wrap" Text="{x:Bind MemoryBuffer.Summary, Mode=OneWay}" />
+      <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCautionBrush}"
+                 Text="{x:Bind MemoryBuffer.MemoryWarning, Mode=OneWay}"
+                 Visibility="{x:Bind MemoryBuffer.HasMemoryWarning, Mode=OneWay, FallbackValue=Collapsed}" />
       <TextBlock TextWrapping="Wrap" Foreground="{ThemeResource SystemFillColorCriticalBrush}"
                  Text="{x:Bind MemoryBuffer.ValidationMessage, Mode=OneWay}"
                  Visibility="{x:Bind MemoryBuffer.HasValidationMessage, Mode=OneWay}" />
