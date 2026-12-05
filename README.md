@@ -6,7 +6,17 @@ work on both platforms.
 
 ## Download
 
-Every version is on the [Releases page](https://github.com/Ryujose/AESCryptoManager/releases):
+The library is on [nuget.org](https://www.nuget.org/packages/AESCryptoManager/):
+
+```
+dotnet add package AESCryptoManager
+```
+
+To get a pre-release (every version before 1.0.0 is one), add `--prerelease`. The package picks the right
+[build](https://github.com/Ryujose/AESCryptoManager#builds) for your project. Unity doesn't use NuGet packages:
+take the Unity zip below instead.
+
+Every version is also on the [Releases page](https://github.com/Ryujose/AESCryptoManager/releases):
 
 - the Windows desktop app, `AESCryptoManager.App-<version>-win-x64.zip` or `-win-arm64.zip`, for Windows 10 1809
   or later. Unzip it and run `AESCryptoManager.App.exe`; nothing gets installed. See
@@ -14,7 +24,8 @@ Every version is on the [Releases page](https://github.com/Ryujose/AESCryptoMana
   [how to remove it](https://github.com/Ryujose/AESCryptoManager#uninstalling-the-app);
 - the DLLs for Unity 6, `AESCryptoManager-<version>-unity.zip`; see
   [Using it in Unity 6](https://github.com/Ryujose/AESCryptoManager#using-it-in-unity-6);
-- the NuGet package and its symbols, `AESCryptoManager.<version>.nupkg` and `.snupkg`;
+- the NuGet package and its symbols, `AESCryptoManager.<version>.nupkg` and `.snupkg`, the same package that is
+  published to nuget.org;
 - `SHA256SUMS.txt`, the SHA-256 checksums of the files above.
 
 Each release's notes say whether it is code-signed; see the
