@@ -9,7 +9,8 @@
 # The workflow then waits until the signing request is approved in SignPath (up to an hour).
 # Without the secret, releases are published unsigned.
 #
-# The nuget.org push runs only once a NUGET_API_KEY secret exists.
+# The NuGet package goes to nuget.org with trusted publishing, so no API key is stored anywhere (see the
+# nuget job). It runs only once the NUGET_USER secret exists and nuget.org has a matching policy.
 name: Release
 
 on:
@@ -32,7 +33,7 @@ jobs:
     timeout-minutes: 120
     env:
       SIGNPATH_API_TOKEN: ${{ secrets.SIGNPATH_API_TOKEN }}
-      NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
+      NUGET_USER: ${{ secrets.NUGET_USER }}
     steps:
       - uses: actions/checkout@v7
 
@@ -154,9 +155,55 @@ jobs:
           gh release create $env:TAG @files --target $env:GITHUB_SHA --title "AESCryptoManager $env:VERSION" --notes-file $notesFile --generate-notes @preRelease
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Hand the NuGet package to the nuget job
+        if: ${{ env.NUGET_USER != '' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: nuget-package
+          if-no-files-found: error
+          path: |
+            artifacts/release/*.nupkg
+            artifacts/release/*.snupkg
+
+  # Pushes the NuGet package and its symbols to nuget.org with trusted publishing: NuGet/login trades this
+  # job's GitHub OIDC token for a nuget.org API key that lasts one hour, so no key is ever stored. It is a
+  # separate job so that only these steps can ask GitHub for that token, not the build, the packages it
+  # restores or the signing action. It starts after the GitHub Release exists; if the push fails, re-run
+  # just this job. Runs only once both of these exist:
+  #   - the secret NUGET_USER: the nuget.org profile name (not the email address);
+  #   - on nuget.org, a trusted publishing policy for this repository's owner, the repository and the
+  #     workflow file release.yml (file name only), with no environment.
+  nuget:
+    needs: release
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      id-token: write # the OIDC token for NuGet/login; this job needs nothing else
+    env:
+      NUGET_USER: ${{ secrets.NUGET_USER }}
+    steps:
+      - name: Get the NuGet package
+        if: ${{ env.NUGET_USER != '' }}
+        uses: actions/download-artifact@v8
+        with:
+          name: nuget-package
+          path: nuget
+
+      - uses: actions/setup-dotnet@v6
+        if: ${{ env.NUGET_USER != '' }}
+        with:
+          dotnet-version: '11.0.x'
+
+      - name: Get a one-hour nuget.org API key
+        id: login
+        if: ${{ env.NUGET_USER != '' }}
+        uses: NuGet/login@v1
+        with:
+          user: ${{ secrets.NUGET_USER }}
+
+      # Pushes the .snupkg next to the .nupkg too.
       - name: Push to nuget.org
-        if: ${{ env.NUGET_API_KEY != '' }}
-        shell: pwsh
-        run: |
-          dotnet nuget push "artifacts/release/*.nupkg" --api-key $env:NUGET_API_KEY --source https://api.nuget.org/v3/index.json --skip-duplicate
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        if: ${{ env.NUGET_USER != '' }}
+        env:
+          NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
+        run: dotnet nuget push "nuget/*.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json --skip-duplicate
