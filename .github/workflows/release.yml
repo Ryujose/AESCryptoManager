@@ -127,10 +127,12 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
           POLICY_URL: ${{ github.server_url }}/${{ github.repository }}#code-signing-policy
         run: |
-          $preRelease = if ($env:VERSION.Contains('-')) { @('--prerelease') } else { @() }
+          # @(...) keeps these arrays even with one item: splatting a plain string passes one argument per
+          # character ("--prerelease" became "- - p r e r e l e a s e", and gh took "-" for a file).
+          $preRelease = @(if ($env:VERSION.Contains('-')) { '--prerelease' })
           $signing = if ($env:SIGNPATH_API_TOKEN) { 'Signed builds; see the' } else { 'This release is not code-signed; see the' }
           $notes = "$signing [code signing policy]($env:POLICY_URL)."
-          $files = (Get-ChildItem artifacts/release -File).FullName
+          $files = @((Get-ChildItem artifacts/release -File).FullName)
           gh release create $env:TAG @files --target $env:GITHUB_SHA --title "AESCryptoManager $env:VERSION" --notes $notes --generate-notes @preRelease
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
