@@ -125,15 +125,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ steps.version.outputs.tag }}
           VERSION: ${{ steps.version.outputs.version }}
-          POLICY_URL: ${{ github.server_url }}/${{ github.repository }}#code-signing-policy
+          REPO_URL: ${{ github.server_url }}/${{ github.repository }}
         run: |
           # @(...) keeps these arrays even with one item: splatting a plain string passes one argument per
           # character ("--prerelease" became "- - p r e r e l e a s e", and gh took "-" for a file).
           $preRelease = @(if ($env:VERSION.Contains('-')) { '--prerelease' })
           $signing = if ($env:SIGNPATH_API_TOKEN) { 'Signed builds; see the' } else { 'This release is not code-signed; see the' }
-          $notes = "$signing [code signing policy]($env:POLICY_URL)."
+          # The release page is the download page, so it says what the project does and what each file is for
+          # (SignPath Foundation's "Documented" condition) and links to the code signing policy. GitHub's
+          # generated list of changes follows. {0} = version, {1} = repository URL, {2} = signing sentence.
+          $notes = (@(
+            'AESCryptoManager encrypts data with AES-256-GCM. It is a .NET library (.NET 11, and netstandard2.1 for Unity 6) and a Windows app that encrypts text, typed values, files and whole folders, keeps an encrypted notes log, inspects encrypted data without the key and manages keys.'
+            ''
+            '**Downloads**'
+            ''
+            '- `AESCryptoManager.App-{0}-win-x64.zip` and `AESCryptoManager.App-{0}-win-arm64.zip`: the Windows app, for Windows 10 1809 or later. Unzip it and run `AESCryptoManager.App.exe`; nothing gets installed.'
+            '- `AESCryptoManager-{0}-unity.zip`: the DLLs for a Unity 6 project''s `Assets/Plugins` folder.'
+            '- `AESCryptoManager.{0}.nupkg` and `AESCryptoManager.{0}.snupkg`: the NuGet package and its symbols.'
+            '- `SHA256SUMS.txt`: the SHA-256 checksums of the files above.'
+            ''
+            'How to use them: see the [README]({1}#readme).'
+            ''
+            '{2} [code signing policy]({1}#code-signing-policy).'
+          ) -join "`n") -f $env:VERSION, $env:REPO_URL, $signing
+          $notesFile = Join-Path $env:RUNNER_TEMP 'release-notes.md'
+          Set-Content -Path $notesFile -Value $notes -Encoding utf8NoBOM
           $files = @((Get-ChildItem artifacts/release -File).FullName)
-          gh release create $env:TAG @files --target $env:GITHUB_SHA --title "AESCryptoManager $env:VERSION" --notes $notes --generate-notes @preRelease
+          gh release create $env:TAG @files --target $env:GITHUB_SHA --title "AESCryptoManager $env:VERSION" --notes-file $notesFile --generate-notes @preRelease
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Push to nuget.org
