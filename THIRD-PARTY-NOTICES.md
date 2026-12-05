@@ -30,14 +30,15 @@ OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWA
 
 ## Desktop app zips (x64 and ARM64)
 
-The app is self-contained, so its folder includes the runtimes it needs:
+The app is self-contained and published with Native AOT: the .NET runtime and the .NET libraries it uses are
+compiled into `AESCryptoManager.App.exe`, and the native runtimes it needs are files in its folder:
 
-| Component | Files | License |
+| Component | In the app | License |
 |---|---|---|
-| .NET 11 runtime | `System.*.dll`, `Microsoft.*.dll`, `coreclr.dll`, `msquic.dll` and others | MIT License, Copyright (c) .NET Foundation and Contributors: https://github.com/dotnet/runtime/blob/main/LICENSE.TXT |
-| CommunityToolkit.Mvvm 8.4.2 | `CommunityToolkit.Mvvm.dll` | MIT License, Copyright (c) .NET Foundation and Contributors: https://github.com/CommunityToolkit/dotnet/blob/main/License.md |
-| Windows App SDK 2.7.0 runtime (WinUI 3) | `Microsoft.UI.*`, `Microsoft.WindowsAppRuntime.*`, `Microsoft.Windows.*` and related files | Microsoft Software License Terms for the Microsoft Windows App SDK, which permit redistributing the runtime with an app: https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.0/License |
-| Windows SDK projection for .NET | `Microsoft.Windows.SDK.NET.dll`, `WinRT.Runtime.dll` | Microsoft Windows SDK license: https://aka.ms/WinSDKLicenseURL |
+| .NET 11 runtime | compiled into `AESCryptoManager.App.exe` | MIT License, Copyright (c) .NET Foundation and Contributors: https://github.com/dotnet/runtime/blob/main/LICENSE.TXT |
+| CommunityToolkit.Mvvm 8.4.2 | compiled into `AESCryptoManager.App.exe` | MIT License, Copyright (c) .NET Foundation and Contributors: https://github.com/CommunityToolkit/dotnet/blob/main/License.md |
+| Windows App SDK 2.7.0 runtime (WinUI 3) | `Microsoft.UI.*`, `Microsoft.WindowsAppRuntime.*`, `Microsoft.Windows.*` and related files; its .NET projection is compiled into `AESCryptoManager.App.exe` | Microsoft Software License Terms for the Microsoft Windows App SDK, which permit redistributing the runtime with an app: https://www.nuget.org/packages/Microsoft.WindowsAppSDK.WinUI/2.7.0/License |
+| Windows SDK projection for .NET (`Microsoft.Windows.SDK.NET`, `WinRT.Runtime`) | compiled into `AESCryptoManager.App.exe` | Microsoft Windows SDK license: https://aka.ms/WinSDKLicenseURL |
 | WebView2 loader (Microsoft.Web.WebView2 1.0.3719.77) | `WebView2Loader.dll` and `Microsoft.Web.WebView2.*` files | BSD-style license, reproduced below |
 
 ### Microsoft.Web.WebView2 1.0.3719.77

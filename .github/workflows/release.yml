@@ -109,13 +109,13 @@ jobs:
           VERSION: ${{ steps.version.outputs.version }}
         run: |
           Copy-Item artifacts/signed/*.zip artifacts/release -Force
-          $app = 'AESCryptoManager.App.exe', 'AESCryptoManager.App.dll', 'AESCryptoManager.App.Core.dll', 'AESCryptoManager.dll'
+          # Native AOT compiles the app, its view models and the library into the one exe.
           foreach ($runtime in 'win-x64', 'win-arm64') {
-            ./eng/Test-Signatures.ps1 -ZipPath "artifacts/release/AESCryptoManager.App-$env:VERSION-$runtime.zip" -FileNames $app
+            ./eng/Test-Signatures.ps1 -ZipPath "artifacts/release/AESCryptoManager.App-$env:VERSION-$runtime.zip" -FileNames AESCryptoManager.App.exe
           }
           ./eng/Test-Signatures.ps1 -ZipPath "artifacts/release/AESCryptoManager-$env:VERSION-unity.zip" -FileNames AESCryptoManager.dll
           Expand-Archive "artifacts/release/AESCryptoManager.App-$env:VERSION-win-x64.zip" artifacts/signed-app
-          ./eng/Test-PublishedApp.ps1 -AppPath artifacts/signed-app/AESCryptoManager.App.exe
+          ./eng/Test-PublishedApp.ps1 -AppPath artifacts/signed-app/AESCryptoManager.App.exe -ExpectedVersion $env:VERSION
           ./eng/Write-Checksums.ps1
 
       # Creates the tag too when the run came from "Run workflow". A tag created with the workflow's

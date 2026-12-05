@@ -9,6 +9,8 @@
     <TargetFramework>net11.0-windows</TargetFramework>
     <RootNamespace>AESCryptoManager.App</RootNamespace>
     <IsPackable>false</IsPackable>
+    <!-- Compiled into the Native AOT app: the trimming and AOT analyzers check this code on every build. -->
+    <IsAotCompatible>true</IsAotCompatible>
   </PropertyGroup>
 
   <ItemGroup>

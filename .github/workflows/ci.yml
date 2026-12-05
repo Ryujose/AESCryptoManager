@@ -1,4 +1,5 @@
-# Build and test everything, then publish the desktop app and check it starts.
+# Build and test everything, then publish the desktop app (Native AOT), check it starts and opens every page,
+# and compile the ARM64 app too.
 # Runs on every push to main and every pull request.
 name: CI
 
@@ -39,10 +40,16 @@ jobs:
       - name: Test
         run: dotnet test --solution AESCryptoManager.slnx -c Release --no-build
 
-      # Catches publish-only problems (like a missing .pri) that the tests can't see.
+      # Catches publish-only problems that the tests can't see: a missing .pri, or a page that crashes only in
+      # the Native AOT build.
       - name: Publish the app and check it starts
         shell: pwsh
         run: |
           dotnet publish src/AESCryptoManager.App/AESCryptoManager.App.csproj -c Release -r win-x64 --self-contained -nologo
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           ./eng/Test-PublishedApp.ps1 -AppPath artifacts/publish/AESCryptoManager.App/release_win-x64/AESCryptoManager.App.exe
+
+      # Releases ship an ARM64 app as well. It can't run on this x64 runner, but compiling it here catches
+      # Native AOT problems (and missing ARM64 build tools) before a release does.
+      - name: Publish the ARM64 app
+        run: dotnet publish src/AESCryptoManager.App/AESCryptoManager.App.csproj -c Release -r win-arm64 --self-contained -nologo

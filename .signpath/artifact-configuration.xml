@@ -5,8 +5,10 @@
 
   The signed artifact is the GitHub Actions artifact that .github/workflows/release.yml uploads: a ZIP
   holding the two app zips (win-x64, win-arm64) and the Unity zip. Only files built from this repository
-  are signed. Third-party files (the .NET and Windows App SDK runtimes, CommunityToolkit.Mvvm, WebView2,
-  BouncyCastle) are left exactly as their publishers shipped them, as SignPath Foundation requires.
+  are signed: in the app zips that is AESCryptoManager.App.exe alone, because the app is published with Native
+  AOT, which compiles the app, its view models and the library into that one native exe. Third-party files
+  (the Windows App SDK runtime, WebView2, BouncyCastle) are left exactly as their publishers shipped them, as
+  SignPath Foundation requires.
   Every signed file must carry product name "AESCryptoManager" and this release's version
   (Directory.Build.props sets both).
 -->
@@ -18,9 +20,6 @@
     <zip-file path="AESCryptoManager.App-*-win-*.zip" min-matches="2" max-matches="unbounded">
       <pe-file-set product-name="AESCryptoManager" product-version="${version}" company-name="Jose Luis Guerra Infante">
         <include path="AESCryptoManager.App.exe" />
-        <include path="AESCryptoManager.App.dll" />
-        <include path="AESCryptoManager.App.Core.dll" />
-        <include path="AESCryptoManager.dll" />
         <for-each>
           <authenticode-sign />
         </for-each>
