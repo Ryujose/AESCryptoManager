@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 
 namespace AESCryptoManager.App;
@@ -8,7 +9,11 @@ public static class ByteSizes
     private static readonly long[] UnitSizes = [1, 1L << 10, 1L << 20, 1L << 30, 1L << 40];
 
     /// <summary>The unit names, from Bytes to TB.</summary>
-    public static IReadOnlyList<string> UnitNames { get; } = ["Bytes", "KB", "MB", "GB", "TB"];
+    /// <remarks>
+    /// A concrete type because XAML binds to it: in the Native AOT app, C#/WinRT can only marshal lists whose
+    /// type it sees at build time, not an interface filled by a collection expression.
+    /// </remarks>
+    public static ReadOnlyCollection<string> UnitNames { get; } = Array.AsReadOnly<string>(["Bytes", "KB", "MB", "GB", "TB"]);
 
     /// <summary>Bytes per unit, in the order of <see cref="UnitNames"/>.</summary>
     public static IReadOnlyList<long> UnitBytes => UnitSizes;

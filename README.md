@@ -145,13 +145,18 @@ automated tests yet.
 dotnet run --project src/AESCryptoManager.App
 ```
 
-To get a folder that runs on any Windows 10 1809+ PC without installing anything (about 175 MB):
+To get a folder that runs on any Windows 10 1809+ PC without installing anything (about 65 MB):
 
 ```
 dotnet publish src/AESCryptoManager.App -c Release -r win-x64 --self-contained   # or win-arm64
 ```
 
 The output goes to `artifacts/publish/AESCryptoManager.App/release_win-x64/`. Start `AESCryptoManager.App.exe`.
+The app is published with Native AOT: the app, its view models, the library and the .NET runtime become one
+native `AESCryptoManager.App.exe`, next to the Windows App SDK runtime it needs. That makes the folder less than
+half the size and the window open about a third sooner than a regular .NET app; encryption runs at the same speed,
+since Windows' AES-GCM does the work either way. Publishing needs Visual Studio's C++ build tools ("Desktop
+development with C++"; for `win-arm64`, also "MSVC ARM64 build tools"). `dotnet run` and debug builds don't.
 Encrypted files get the extension `.aesc`. The app never suggests overwriting an existing file: decrypting
 `photo.jpeg.aesc` next to the original `photo.jpeg` suggests `photo (decrypted).jpeg`. The app needs the `net11.0-windows` library build, so don't set
 `EnableWindowsKeyStore=false` when building it.
@@ -180,11 +185,12 @@ Each release attaches:
 - the NuGet package with its symbols;
 - `SHA256SUMS.txt`.
 
-Before packaging, the published app is launched once to make sure it starts. The same steps run locally with
-`./eng/Build-Release.ps1 -Version 1.0.0`, which writes everything to `artifacts/release/`.
+Before packaging, the published app is started and every page opened once, to make sure none crashes. The same
+steps run locally with `./eng/Build-Release.ps1 -Version 1.0.0`, which writes everything to `artifacts/release/`
+(add `-Runtimes win-x64` without the ARM64 C++ build tools).
 
 Every push to `main` and every pull request also runs `.github/workflows/ci.yml`. It builds and tests
-everything, publishes the app, and launches the published app.
+everything, publishes the app and opens every page of the published app, and compiles the ARM64 app.
 
 ## Code signing policy
 
@@ -194,9 +200,9 @@ Free code signing provided by [SignPath.io](https://about.signpath.io), certific
 each release's notes say whether it is signed.
 
 What gets signed: only files built from this repository by the release workflow on GitHub Actions. That means
-`AESCryptoManager.App.exe`, `AESCryptoManager.App.dll`, `AESCryptoManager.App.Core.dll` and `AESCryptoManager.dll`
-in the app zips, and `AESCryptoManager.dll` in the Unity zip. Third-party files keep their own publishers'
-signatures. Every signing request is approved by hand.
+`AESCryptoManager.App.exe` in the app zips (Native AOT compiles the app and the library into it) and
+`AESCryptoManager.dll` in the Unity zip. Third-party files keep their own publishers' signatures. Every signing
+request is approved by hand.
 
 Team roles:
 
@@ -209,7 +215,7 @@ requested by the user or the person installing or operating it.
 ## License
 
 MIT; see [LICENSE](LICENSE). The release downloads also bundle third-party components (BouncyCastle in the
-Unity zip; the .NET and Windows App SDK runtimes in the app). Their licenses are listed in
+Unity zip; the .NET and Windows App SDK runtimes and CommunityToolkit.Mvvm in the app). Their licenses are listed in
 [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md), which ships inside every zip.
 
 ## Building and testing
@@ -224,5 +230,7 @@ dotnet test --solution AESCryptoManager.slnx
 The tests cover all three builds: official NIST AES-GCM and RFC 5869 HKDF vectors on both crypto
 backends, byte-exact format vectors, and tampering and truncation cases. If Unity 6 is installed, they also
 run the Unity build on Unity's Mono runtime. The app's view models are tested through in-memory fakes, and
-one test starts the real app, so its window opens for a moment. The format is specified in
+one test starts the real app, so its window opens for a moment. To check a published app (Native AOT can fail
+where a debug build works), run `./eng/Test-PublishedApp.ps1 -AppPath <folder>/AESCryptoManager.App.exe`: it
+opens every page. The format is specified in
 [docs/format-v1.md](docs/format-v1.md).

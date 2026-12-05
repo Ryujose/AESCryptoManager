@@ -9,11 +9,16 @@
       AESCryptoManager-<version>-unity.zip            DLLs for a Unity project's Assets/Plugins
       AESCryptoManager.<version>.nupkg / .snupkg      the NuGet package and its symbols
       SHA256SUMS.txt                                  checksums of all of the above
-    The published x64 app is launched once before anything is packaged.
-    .github/workflows/release.yml runs exactly this script; it runs the same way locally.
+    The app is published with Native AOT. The published x64 app is started, and every page opened, before
+    anything is packaged. .github/workflows/release.yml runs exactly this script; it runs the same way locally,
+    given Visual Studio's C++ build tools (x64, plus ARM64 for win-arm64).
 
 .EXAMPLE
     ./eng/Build-Release.ps1 -Version 1.0.0-beta.1
+
+.EXAMPLE
+    ./eng/Build-Release.ps1 -Version 1.0.0-beta.1 -Runtimes win-x64
+    Without the ARM64 C++ build tools: everything but the ARM64 app zip.
 #>
 param(
     [Parameter(Mandatory)]
@@ -21,7 +26,11 @@ param(
     [string] $Version,
 
     # Skips the test run, for quickly checking the packaging itself.
-    [switch] $SkipTests
+    [switch] $SkipTests,
+
+    # The app builds to publish and zip. win-x64 is always published, since it is the one started and checked.
+    [ValidateSet('win-x64', 'win-arm64')]
+    [string[]] $Runtimes = @('win-x64', 'win-arm64')
 )
 
 $ErrorActionPreference = 'Stop'
@@ -49,11 +58,12 @@ try {
     }
 
     Write-Host '== Desktop app'
-    foreach ($runtime in 'win-x64', 'win-arm64') {
+    $Runtimes = @('win-x64') + @($Runtimes | Where-Object { $_ -ne 'win-x64' })
+    foreach ($runtime in $Runtimes) {
         Invoke-Dotnet publish src/AESCryptoManager.App/AESCryptoManager.App.csproj -c Release -r $runtime --self-contained "-p:Version=$Version" -nologo
     }
-    & (Join-Path $PSScriptRoot 'Test-PublishedApp.ps1') -AppPath 'artifacts/publish/AESCryptoManager.App/release_win-x64/AESCryptoManager.App.exe'
-    foreach ($runtime in 'win-x64', 'win-arm64') {
+    & (Join-Path $PSScriptRoot 'Test-PublishedApp.ps1') -AppPath 'artifacts/publish/AESCryptoManager.App/release_win-x64/AESCryptoManager.App.exe' -ExpectedVersion $Version
+    foreach ($runtime in $Runtimes) {
         Compress-Archive -Path "artifacts/publish/AESCryptoManager.App/release_$runtime/*" -DestinationPath "$output/AESCryptoManager.App-$Version-$runtime.zip"
     }
 

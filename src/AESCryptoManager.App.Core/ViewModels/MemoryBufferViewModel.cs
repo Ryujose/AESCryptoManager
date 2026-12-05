@@ -72,7 +72,7 @@ public sealed partial class MemoryBufferViewModel : ObservableObject
         Use(TryParseSize(_settings.Get(SizeSetting)) ?? DefaultBufferSize, showInBox: true, note: string.Empty);
     }
 
-    public IReadOnlyList<string> Units => ByteSizes.UnitNames;
+    public ReadOnlyCollection<string> Units => ByteSizes.UnitNames;
 
     public ObservableCollection<BufferPreset> Presets { get; } = [];
 

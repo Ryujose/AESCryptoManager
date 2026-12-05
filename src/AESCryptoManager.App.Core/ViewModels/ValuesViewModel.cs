@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.Globalization;
 using AESCryptoManager.App.Services;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -21,8 +22,9 @@ public sealed partial class ValuesViewModel : PageViewModel
     }
 
     /// <summary>The supported types, in the order of <see cref="ValueKind"/>.</summary>
-    public IReadOnlyList<string> TypeNames { get; } =
-        ["int", "long", "double", "decimal", "bool", "char", "byte", "DateTime", "byte[] (Base64)"];
+    /// <remarks>A concrete type because XAML binds to it (see <see cref="ByteSizes.UnitNames"/>).</remarks>
+    public ReadOnlyCollection<string> TypeNames { get; } =
+        Array.AsReadOnly<string>(["int", "long", "double", "decimal", "bool", "char", "byte", "DateTime", "byte[] (Base64)"]);
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(FormatHint))]
