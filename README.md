@@ -4,6 +4,22 @@ AES-256-GCM encryption for bytes, text, typed values, streams and files, for mod
 Every result is authenticated, so any change to encrypted data is detected, and the same encrypted bytes
 work on both platforms.
 
+## Download
+
+Every version is on the [Releases page](https://github.com/Ryujose/AESCryptoManager/releases):
+
+- the Windows desktop app, `AESCryptoManager.App-<version>-win-x64.zip` or `-win-arm64.zip`, for Windows 10 1809
+  or later. Unzip it and run `AESCryptoManager.App.exe`; nothing gets installed. See
+  [what it does](https://github.com/Ryujose/AESCryptoManager#desktop-app-windows) and
+  [how to remove it](https://github.com/Ryujose/AESCryptoManager#uninstalling-the-app);
+- the DLLs for Unity 6, `AESCryptoManager-<version>-unity.zip`; see
+  [Using it in Unity 6](https://github.com/Ryujose/AESCryptoManager#using-it-in-unity-6);
+- the NuGet package and its symbols, `AESCryptoManager.<version>.nupkg` and `.snupkg`;
+- `SHA256SUMS.txt`, the SHA-256 checksums of the files above.
+
+Each release's notes say whether it is code-signed; see the
+[code signing policy](https://github.com/Ryujose/AESCryptoManager#code-signing-policy).
+
 ## Quick start
 
 ```csharp
